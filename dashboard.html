@@ -1,0 +1,1774 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Ramjet Unified Dashboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Interactive ramjet engine performance dashboard. Move sliders for Mach number, altitude, combustor temperature, fuel, inlet ramps and loss models and see thrust, specific impulse, efficiency, T-s diagram, entropy generation, fuel comparison and operating envelope update live. Browser version of a MATLAB ramjet Brayton-cycle model with variable specific heats and second-law accounting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: sticky control rail on the left, KPI strip + tabbed analysis on the right; stacks on phones. */
+:root {
+  --bg: #e9edf2;
+  --surface: #ffffff;
+  --surface2: #f3f6f9;
+  --line: #d3dae3;
+  --fg: #13202f;
+  --muted: #566577;
+  --accent: #c24a14;
+  --accent-soft: #fbe6da;
+  --accent-ink: #ffffff;
+  --good: #17744f;
+  --good-soft: #dcf1e7;
+  --warn: #9a6400;
+  --warn-soft: #fbefcf;
+  --bad: #b3342a;
+  --bad-soft: #f9dcd8;
+  --s-a: #66778c;
+  --s-b: #14868b;
+  --s-c: #a97a00;
+  --s-d: #c24a14;
+  --s-e: #6c52a0;
+  --q1: #2f6f9f; --q2: #14868b; --q3: #6a9b3a; --q4: #c78a10; --q5: #c24a14;
+  --k-inlet: #2f6f9f; --k-comb: #c24a14; --k-noz: #a97a00; --k-exth: #6c52a0; --k-wake: #14868b;
+  --e-thrust: #17744f; --e-wake: #14868b; --e-exth: #c24a14; --e-unb: #7d8897;
+  --ring: #1f6fb2;
+  --font-head: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d131a; --surface: #141c26; --surface2: #1a2430; --line: #2a3747; --fg: #e5ebf2; --muted: #93a2b5;
+    --accent: #ff8d50; --accent-soft: #3a2519; --accent-ink: #1b0d05;
+    --good: #4cc790; --good-soft: #15332a; --warn: #e6b04a; --warn-soft: #382c12; --bad: #ff7a6c; --bad-soft: #3b1d1a;
+    --s-a: #8c9db1; --s-b: #44c2c7; --s-c: #e3b24c; --s-d: #ff8d50; --s-e: #a98ee0;
+    --q1: #6fb0e0; --q2: #44c2c7; --q3: #9ccb62; --q4: #e3b24c; --q5: #ff8d50;
+    --k-inlet: #6fb0e0; --k-comb: #ff8d50; --k-noz: #e3b24c; --k-exth: #a98ee0; --k-wake: #44c2c7;
+    --e-thrust: #4cc790; --e-wake: #44c2c7; --e-exth: #ff8d50; --e-unb: #8c98a8;
+    --ring: #6fb0e0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d131a; --surface: #141c26; --surface2: #1a2430; --line: #2a3747; --fg: #e5ebf2; --muted: #93a2b5;
+  --accent: #ff8d50; --accent-soft: #3a2519; --accent-ink: #1b0d05;
+  --good: #4cc790; --good-soft: #15332a; --warn: #e6b04a; --warn-soft: #382c12; --bad: #ff7a6c; --bad-soft: #3b1d1a;
+  --s-a: #8c9db1; --s-b: #44c2c7; --s-c: #e3b24c; --s-d: #ff8d50; --s-e: #a98ee0;
+  --q1: #6fb0e0; --q2: #44c2c7; --q3: #9ccb62; --q4: #e3b24c; --q5: #ff8d50;
+  --k-inlet: #6fb0e0; --k-comb: #ff8d50; --k-noz: #e3b24c; --k-exth: #a98ee0; --k-wake: #44c2c7;
+  --e-thrust: #4cc790; --e-wake: #44c2c7; --e-exth: #ff8d50; --e-unb: #8c98a8;
+  --ring: #6fb0e0;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 28px;
+}
+h1, h2, h3, h4 { font-family: var(--font-head); margin: 0; text-wrap: balance; }
+.num, td.n, .kpi .v, .tt, .mono { font-variant-numeric: tabular-nums; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; margin-bottom: 14px; }
+.top h1 { font-size: 24px; letter-spacing: -0.01em; }
+.top p { margin: 2px 0 0; color: var(--muted); max-width: 70ch; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  font-size: 12.5px; color: var(--fg);
+}
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.shell { display: grid; grid-template-columns: 318px minmax(0, 1fr); gap: 16px; align-items: start; }
+.rail {
+  position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px 14px;
+}
+.main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+
+/* controls */
+.grp { border-bottom: 1px solid var(--line); padding: 10px 0 8px; }
+.grp:last-of-type { border-bottom: 0; }
+.grp > h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.ctl { margin-bottom: 9px; }
+.ctl[hidden] { display: none !important; }
+.ctl .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ctl label { font-size: 12.5px; color: var(--fg); }
+.ctl label small { color: var(--muted); font-size: 11.5px; }
+.ctl input[type=number] {
+  width: 84px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface2);
+  text-align: right; font-family: var(--font-mono); font-size: 12.5px;
+}
+.ctl input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
+.ctl select { width: 100%; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface2); margin-top: 3px; }
+.ctl.check label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.ctl.check input { margin-top: 2px; accent-color: var(--accent); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin-top: 3px; }
+.seg button { border: 0; background: var(--surface2); padding: 5px 4px; cursor: pointer; font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.matlab { margin-top: 4px; }
+.matlab summary { cursor: pointer; font-size: 12.5px; color: var(--muted); padding: 6px 0; }
+.matlab textarea {
+  width: 100%; height: 190px; resize: vertical; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.4;
+  background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 8px; color: var(--fg);
+}
+.btn { border: 1px solid var(--line); background: var(--surface2); border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; }
+.btn:hover { border-color: var(--accent); }
+
+/* KPI strip */
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12.5px; color: var(--muted); }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.kpi .l { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+.kpi .v { font-family: var(--font-mono); font-size: 24px; font-weight: 600; margin-top: 2px; letter-spacing: -0.02em; }
+.kpi .u { font-size: 12px; color: var(--muted); font-family: var(--font-body); font-weight: 400; margin-left: 3px; }
+.kpi .d { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.kpi .d b { font-weight: 600; }
+.d .up { color: var(--good); } .d .down { color: var(--bad); }
+.banner { background: var(--bad-soft); color: var(--bad); border-radius: 8px; padding: 10px 12px; font-weight: 500; }
+
+/* tabs */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.tabs a {
+  padding: 8px 14px; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap;
+  font-weight: 500; margin-bottom: -1px;
+}
+.tabs a:hover { color: var(--fg); }
+.tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
+
+/* cards and grids */
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px; min-width: 0; }
+.card.plain { background: transparent; border: 0; padding: 0; }
+.card h3 { font-size: 15px; margin-bottom: 2px; }
+.card .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 8px; max-width: 80ch; }
+.scroll { overflow-x: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 2px; font-size: 12px; }
+.legend button { border: 0; background: none; cursor: pointer; padding: 1px 0; display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.legend button[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through; }
+.legend i { width: 18px; height: 0; border-top: 3px solid; display: inline-block; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.dot { border-top-style: dotted; }
+.legend i.sw { height: 10px; width: 10px; border: 0; border-radius: 2px; }
+
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .ax { stroke: var(--line); stroke-width: 1; }
+.chart .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.8; }
+.chart text { fill: var(--muted); font-family: var(--font-body); font-size: 11px; }
+.chart text.axl { font-size: 11.5px; fill: var(--fg); }
+.chart .vl { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; }
+.tt {
+  position: absolute; pointer-events: none; z-index: 4; background: var(--surface); color: var(--fg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 3px 14px rgba(10, 20, 35, 0.18); white-space: nowrap;
+}
+.tt b { font-weight: 600; }
+.tt .r { display: flex; justify-content: space-between; gap: 14px; }
+.tt .r i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+.empty { color: var(--muted); padding: 30px 8px; text-align: center; }
+
+/* tables */
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; }
+td.n { font-family: var(--font-mono); font-size: 12px; }
+tr.hl td { background: var(--accent-soft); }
+td.pass { color: var(--good); font-weight: 600; text-align: center; }
+td.fail { color: var(--bad); font-weight: 700; text-align: center; }
+.tag { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--surface2); color: var(--muted); border: 1px solid var(--line); margin-left: 6px; }
+
+/* station schematic */
+.sch { width: 100%; height: auto; display: block; }
+.sch text { font-family: var(--font-body); font-size: 12px; fill: var(--fg); }
+.stations { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.st { background: var(--surface2); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.st h4 { font-size: 12.5px; margin-bottom: 4px; }
+.st dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: 12px; }
+.st dt { color: var(--muted); }
+.st dd { margin: 0; text-align: right; font-family: var(--font-mono); }
+
+/* attribution bars */
+.attr { display: grid; gap: 10px; }
+.attr .r { display: grid; grid-template-columns: minmax(130px, 220px) minmax(0, 1fr); gap: 10px; align-items: center; }
+.attr .name { font-size: 12.5px; }
+.attr .bars { display: grid; gap: 3px; }
+.bar { position: relative; height: 16px; background: var(--surface2); border-radius: 3px; }
+.bar::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: 0.6; }
+.bar .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.bar .val { position: absolute; top: 0; line-height: 16px; font-size: 11px; font-family: var(--font-mono); padding: 0 4px; color: var(--fg); white-space: nowrap; }
+
+.split { display: flex; height: 26px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
+.split span { display: block; height: 100%; min-width: 1px; }
+.note { color: var(--muted); font-size: 12.5px; }
+.tl { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 0; font-size: 12px; }
+.tl i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.foot { color: var(--muted); font-size: 12px; margin-top: 4px; }
+canvas.heat { width: 100%; display: block; }
+
+@media (max-width: 1100px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 920px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; max-height: 46vh; overflow: auto; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .stations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .top h1 { font-size: 20px; }
+  .attr .r { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .kpi .v { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+</style>
+
+<header class="top">
+  <div>
+    <h1>Ramjet Unified Dashboard</h1>
+    <p>Live version of <span class="mono">ramjet_unified_master.m</span>: real inlet shocks, Rayleigh combustor, variable cp with combustion products, and second-law accounting. Change any input on the left and every result recalculates.</p>
+  </div>
+  <div class="presets" id="presets" role="group" aria-label="Presets"></div>
+</header>
+<div class="shell">
+  <aside class="rail" id="rail" aria-label="Model inputs"></aside>
+  <main class="main">
+    <section id="kpis" aria-live="polite"></section>
+    <nav class="tabs" id="tabs" aria-label="Analysis views"></nav>
+    <div id="view"></div>
+    <p class="foot">The solver is a JavaScript port of the script's equations (same NASA-7 data, ISA to 25 km, shock relations, Rayleigh flow, nozzle and entropy closure). The Verification tab reruns the script's own checks here. Heating values and loss parameters are model assumptions, not measured data.</p>
+  </main>
+</div>
+<script>
+/* =========================================================================
+   RJ: JavaScript port of ramjet_unified_master.m
+   Same equations, same defaults, same verification suite.
+   Units: SI (K, Pa, J/kg, m, s, N). Entropy in J/(kg K), per kg of AIR.
+   ========================================================================= */
+const RJ = (function () {
+'use strict';
+
+const EPS = 2.220446049250313e-16;
+const C = { R_univ: 8314.462618, g0: 9.80665, Tref: 298.15, pref: 101325.0 };
+
+// ---- dry air and species data -------------------------------------------
+const x_raw = [0.78084, 0.20946, 0.00934];
+const x_sum = x_raw[0] + x_raw[1] + x_raw[2];
+const x_air = x_raw.map(v => v / x_sum);
+const MW_sp = [28.0134, 31.9988, 39.948, 44.0095, 18.01528];   // N2 O2 Ar CO2 H2O
+const MW_air = x_air[0] * MW_sp[0] + x_air[1] * MW_sp[1] + x_air[2] * MW_sp[2];
+const R_air = C.R_univ / MW_air;
+const gamma0 = 1.4;
+const cp0 = gamma0 * R_air / (gamma0 - 1.0);
+
+// comp = [nC, nH, nO, MW]
+const FUELS = [
+  { name: 'Kerosene (Jet-A)', short: 'Jet-A',    QR: 43.0e6,  comp: [12, 23, 0, 167.31] },
+  { name: 'Hydrogen (H2)',    short: 'H2',       QR: 120.0e6, comp: [0, 2, 0, 2.016] },
+  { name: 'Methane (CH4)',    short: 'CH4',      QR: 50.0e6,  comp: [1, 4, 0, 16.043] },
+  { name: 'Propane (C3H8)',   short: 'C3H8',     QR: 46.4e6,  comp: [3, 8, 0, 44.097] },
+  { name: 'Ethanol (C2H5OH)', short: 'Ethanol',  QR: 26.8e6,  comp: [2, 6, 1, 46.069] }
+];
+
+// GRI-Mech 3.0 NASA-7. Row = species; [Tmid, a1..a7 (T>Tmid), a1..a7 (T<=Tmid)]
+const NASA_ROWS = [
+  [1000, 2.92664, 0.0014879768, -5.68476e-07, 1.0097038e-10, -6.753351e-15, -922.7977, 5.980528,
+         3.298677, 0.0014082404, -3.963222e-06, 5.641515e-09, -2.444854e-12, -1020.8999, 3.950372],
+  [1000, 3.28253784, 0.00148308754, -7.57966669e-07, 2.09470555e-10, -2.16717794e-14, -1088.45772, 5.45323129,
+         3.78245636, -0.00299673416, 9.84730201e-06, -9.68129509e-09, 3.24372837e-12, -1063.94356, 3.65767573],
+  [1000, 2.5, 0, 0, 0, 0, -745.375, 4.366,
+         2.5, 0, 0, 0, 0, -745.375, 4.366],
+  [1000, 3.85746029, 0.00441437026, -2.21481404e-06, 5.23490188e-10, -4.72084164e-14, -48759.166, 2.27163806,
+         2.35677352, 0.00898459677, -7.12356269e-06, 2.45919022e-09, -1.43699548e-13, -48371.9697, 9.90105222],
+  [1000, 3.03399249, 0.00217691804, -1.64072518e-07, -9.7041987e-11, 1.68200992e-14, -30004.2971, 4.9667701,
+         4.19864056, -0.0020364341, 6.52040211e-06, -5.48797062e-09, 1.77197817e-12, -30293.7267, -0.849032208]
+];
+
+function nasaRaw(T, a) {
+  const cpR = a[0] + a[1] * T + a[2] * T * T + a[3] * T * T * T + a[4] * T * T * T * T;
+  const HR = T * (a[0] + a[1] * T / 2 + a[2] * T * T / 3 + a[3] * T * T * T / 4 + a[4] * T * T * T * T / 5 + a[5] / T);
+  const SR = a[0] * Math.log(T) + a[1] * T + a[2] * T * T / 2 + a[3] * T * T * T / 3 + a[4] * T * T * T * T / 4 + a[6];
+  return [cpR, HR, SR];
+}
+
+// precomputed per-species constants for the C0 stitch at Tmid
+const SP = NASA_ROWS.map(r => {
+  const Tmid = r[0], hi = r.slice(1, 8), lo = r.slice(8, 15);
+  const [, H0, S0] = nasaRaw(C.Tref, lo);
+  const [, Hl, Sl] = nasaRaw(Tmid, lo);
+  const [, Hh, Sh] = nasaRaw(Tmid, hi);
+  return { Tmid, hi, lo, H0, S0, dH: (Hl - H0) - Hh, dS: (Sl - S0) - Sh };
+});
+
+// ---- root finding ---------------------------------------------------------
+function fzero(fn, a, b, tol) {
+  tol = tol || 1e-13;
+  let fa = fn(a), fb = fn(b);
+  if (fa === 0) return a;
+  if (fb === 0) return b;
+  if ((fa > 0 && fb > 0) || (fa < 0 && fb < 0)) throw new Error('fzero: no sign change in bracket');
+  let c = b, fc = fb, d = 0, e = 0;
+  for (let it = 0; it < 200; it++) {
+    if ((fb > 0 && fc > 0) || (fb < 0 && fc < 0)) { c = a; fc = fa; d = b - a; e = d; }
+    if (Math.abs(fc) < Math.abs(fb)) { a = b; b = c; c = a; fa = fb; fb = fc; fc = fa; }
+    const tol1 = 2 * EPS * Math.abs(b) + 0.5 * tol;
+    const xm = 0.5 * (c - b);
+    if (Math.abs(xm) <= tol1 || fb === 0) return b;
+    if (Math.abs(e) >= tol1 && Math.abs(fa) > Math.abs(fb)) {
+      const s = fb / fa;
+      let p, q;
+      if (a === c) { p = 2 * xm * s; q = 1 - s; }
+      else {
+        const q0 = fa / fc, r = fb / fc;
+        p = s * (2 * xm * q0 * (q0 - r) - (b - a) * (r - 1));
+        q = (q0 - 1) * (r - 1) * (s - 1);
+      }
+      if (p > 0) q = -q;
+      p = Math.abs(p);
+      const min1 = 3 * xm * q - Math.abs(tol1 * q), min2 = Math.abs(e * q);
+      if (2 * p < Math.min(min1, min2)) { e = d; d = p / q; } else { d = xm; e = d; }
+    } else { d = xm; e = d; }
+    a = b; fa = fb;
+    b += Math.abs(d) > tol1 ? d : (xm > 0 ? tol1 : -tol1);
+    fb = fn(b);
+  }
+  return b;
+}
+
+function goldenMax(fn, a, b) {                    // maximise fn on [a,b]
+  const gr = (Math.sqrt(5) - 1) / 2;
+  let c = b - gr * (b - a), d = a + gr * (b - a), fc = fn(c), fd = fn(d);
+  for (let i = 0; i < 120 && Math.abs(b - a) > 1e-12; i++) {
+    if (fc > fd) { b = d; d = c; fd = fc; c = b - gr * (b - a); fc = fn(c); }
+    else { a = c; c = d; fc = fd; d = a + gr * (b - a); fd = fn(d); }
+  }
+  const x = 0.5 * (a + b);
+  return [x, fn(x)];
+}
+
+// ---- configuration ----------------------------------------------------------
+const NOLOSS = { inlet: false, comb_p: false, comb_eff: false, nozzle: false };
+const ALLLOSS = { inlet: true, comb_p: true, comb_eff: true, nozzle: true };
+
+function defaultConfig() {
+  return {
+    M0: 3.0, h: 10000, T04: 2000, AFR: null, A_in: 0.0275,
+    gas_mode: 'var_react', h_datum: '298K',
+    inlet: 'ramps', inlet_value: 0.85, ramps_deg: [10, 10, 10], detach_frac: 0.90, pi_dsub: 0.98,
+    use_rayleigh: true, rayleigh_mass_corr: true, M2: 0.20, M4_max: 0.80, pi_cold: 0.97, pi_b_fixed: 0.95,
+    eta_b0: 0.98, p_c: 8e3, eta_n: 0.97,
+    T_src_is_T04: true, T_src_value: 2400,
+    fuel: FUELS[0], fuel_index: 0,
+    loss: Object.assign({}, ALLLOSS),
+    // derived constants, kept on P so every function reads the same object
+    R_univ: C.R_univ, g0: C.g0, Tref: C.Tref, pref: C.pref,
+    x_air, MW_sp, MW_air, R_air, gamma0, cp0
+  };
+}
+
+function clonePar(P, over) {
+  const Q = Object.assign({}, P, over || {});
+  Q.loss = Object.assign({}, (over && over.loss) || P.loss);
+  Q.ramps_deg = (P.ramps_deg || []).slice();
+  return Q;
+}
+
+function stoichF(fuel) {
+  const c = fuel.comp;
+  const st_o2 = c[0] + c[1] / 4 - c[2] / 2;
+  const afr_st = st_o2 * (MW_air / x_air[1]) / c[3];
+  return 1.0 / afr_st;
+}
+
+// ---- gas model ---------------------------------------------------------------
+function makeGas(f, fuel, P) {
+  const nair = 1.0 / MW_air;
+  const n = [x_air[0] * nair, x_air[1] * nair, x_air[2] * nair, 0, 0];
+  let m = 1.0;
+  if (f > 0 && P.gas_mode === 'var_react') {
+    const c = fuel.comp;
+    const nf = f / c[3];
+    const st = c[0] + c[1] / 4 - c[2] / 2;
+    n[3] = nf * c[0];
+    n[4] = nf * c[1] / 2;
+    n[1] = n[1] - nf * st;
+    m = 1.0 + f;
+  }
+  const g = { n, m, ok: n[1] >= -1e-12, mode: P.gas_mode, h_datum: P.h_datum };
+  g.R = (P.gas_mode === 'const') ? R_air : C.R_univ * (n[0] + n[1] + n[2] + n[3] + n[4]) / m;
+  return g;
+}
+
+// returns [cp, h, s0, gamma]
+function gasProps(g, T) {
+  if (g.mode === 'const') {
+    const h = (g.h_datum === '0K') ? cp0 * T : cp0 * (T - C.Tref);
+    return [cp0, h, cp0 * Math.log(T / C.Tref), gamma0];
+  }
+  const Tc = Math.min(Math.max(T, 180.0), 5000.0);
+  let cps = 0, hs = 0, ss = 0;
+  for (let k = 0; k < 5; k++) {
+    const nk = g.n[k];
+    if (nk === 0) continue;
+    const sp = SP[k];
+    let cpR, hb, sb;
+    if (Tc <= sp.Tmid) {
+      const r = nasaRaw(Tc, sp.lo);
+      cpR = r[0]; hb = r[1] - sp.H0; sb = r[2] - sp.S0;
+    } else {
+      const r = nasaRaw(Tc, sp.hi);
+      cpR = r[0]; hb = sp.dH + r[1]; sb = sp.dS + r[2];
+    }
+    cps += nk * C.R_univ * cpR;
+    hs += nk * C.R_univ * hb;
+    ss += nk * C.R_univ * sb;
+  }
+  const cp = cps / g.m;
+  let h = hs / g.m;
+  if (g.h_datum === '0K') h += cp0 * C.Tref;
+  const s0 = ss / g.m;
+  return [cp, h, s0, cp / (cp - g.R)];
+}
+const getH = (g, T) => gasProps(g, T)[1];
+const getS0 = (g, T) => gasProps(g, T)[2];
+const getCp = (g, T) => gasProps(g, T)[0];
+
+function invertT(g, target, prop) {
+  if (g.mode === 'const') {
+    if (prop === 'h') return (g.h_datum === '0K') ? target / cp0 : C.Tref + target / cp0;
+    return C.Tref * Math.exp(target / cp0);
+  }
+  const fn = prop === 'h' ? (x => getH(g, x) - target) : (x => getS0(g, x) - target);
+  return fzero(fn, 180.0, 5000.0);
+}
+
+function staticFromTotal(g, Tt, pt, M) {
+  const [, ht, s0t] = gasProps(g, Tt);
+  if (M <= 1e-9) return [Tt, pt];
+  const fn = x => { const q = gasProps(g, x); return q[1] + 0.5 * M * M * q[3] * g.R * x - ht; };
+  const T = fzero(fn, 180.0, Tt);
+  const s0s = getS0(g, T);
+  return [T, pt * Math.exp(-(s0t - s0s) / g.R)];
+}
+
+// ---- atmosphere ------------------------------------------------------------------
+function isa25(h) {
+  if (h < 0 || h > 25000) throw new Error('ISA altitude must lie in [0, 25000] m.');
+  const R = R_air, g0 = C.g0;
+  const Tsl = 288.15, psl = 101325.0, L1 = -0.0065, L3 = 0.001, h1 = 11000.0, h2 = 20000.0;
+  const T11 = Tsl + L1 * h1;
+  const p11 = psl * Math.pow(T11 / Tsl, -g0 / (L1 * R));
+  const p20 = p11 * Math.exp(-g0 * (h2 - h1) / (R * T11));
+  let T, p;
+  if (h <= h1) { T = Tsl + L1 * h; p = psl * Math.pow(T / Tsl, -g0 / (L1 * R)); }
+  else if (h <= h2) { T = T11; p = p11 * Math.exp(-g0 * (h - h1) / (R * T11)); }
+  else { T = T11 + L3 * (h - h2); p = p20 * Math.pow(T / T11, -g0 / (L3 * R)); }
+  const rho = p / (R * T);
+  return { T, p, rho, a: Math.sqrt(gamma0 * R * T) };
+}
+
+// ---- shocks and Rayleigh ----------------------------------------------------------
+function normalShock(M, g) {
+  if (M <= 1.0) return [1.0, M];
+  const pr = Math.pow((g + 1) * M * M / ((g - 1) * M * M + 2), g / (g - 1)) *
+             Math.pow((g + 1) / (2 * g * M * M - (g - 1)), 1 / (g - 1));
+  const M2 = Math.sqrt(((g - 1) * M * M + 2) / (2 * g * M * M - (g - 1)));
+  return [pr, M2];
+}
+
+function obliqueShock(M, th_rad, g, detach_frac) {
+  if (detach_frac === undefined) detach_frac = 0.90;
+  const f = b => 2 / Math.tan(b) * (M * M * Math.pow(Math.sin(b), 2) - 1) / (M * M * (g + Math.cos(2 * b)) + 2);
+  const mu = Math.asin(1.0 / M);
+  const [bm, fm] = goldenMax(f, mu, Math.PI / 2);
+  const th_max = Math.atan(fm);
+  const th = Math.min(th_rad, detach_frac * th_max);
+  const beta = fzero(b => f(b) - Math.tan(th), mu + 1e-9, bm);
+  const [pr, Mn2] = normalShock(M * Math.sin(beta), g);
+  return { pr, M2: Mn2 / Math.sin(beta - th), beta, th_max, th };
+}
+
+const rayT = (M, g) => (g + 1) * M * M * (2 + (g - 1) * M * M) / Math.pow(1 + g * M * M, 2);
+const rayP = (M, g) => ((g + 1) / (1 + g * M * M)) * Math.pow((2 + (g - 1) * M * M) / (g + 1), g / (g - 1));
+
+function inletModel(M0, P) {
+  const info = { M_pre_ns: M0, pr_obl: 1.0, pr_ns: 1.0, ramps: [] };
+  if (!P.loss.inlet) return [1.0, info];
+  if (typeof P.inlet === 'number') return [P.inlet, info];
+  switch (String(P.inlet).toLowerCase()) {
+    case 'none': return [1.0, info];
+    case 'fixed': return [P.inlet_value, info];
+    case 'mil': {
+      let pi;
+      if (M0 <= 1.0) pi = 1.0;
+      else if (M0 < 5.0) pi = 1.0 - 0.075 * Math.pow(M0 - 1.0, 1.35);
+      else pi = 800.0 / (Math.pow(M0, 4) + 935.0);
+      return [pi, info];
+    }
+    case 'ramps': {
+      let pr_obl = 1.0, M = M0;
+      for (const th of P.ramps_deg) {
+        if (M < 1.15) break;
+        if (!(th > 0.01)) continue;                    // a 0 degree ramp is skipped
+        const o = obliqueShock(M, th * Math.PI / 180, gamma0, P.detach_frac);
+        info.ramps.push({ M_in: M, deg: th, deg_used: o.th * 180 / Math.PI, beta: o.beta * 180 / Math.PI, pr: o.pr, M_out: o.M2 });
+        pr_obl *= o.pr; M = o.M2;
+      }
+      info.M_pre_ns = M; info.pr_obl = pr_obl;
+      let pr_ns = 1.0;
+      if (M > 1.0) pr_ns = normalShock(M, gamma0)[0];
+      info.pr_ns = pr_ns;
+      return [pr_obl * pr_ns * P.pi_dsub, info];
+    }
+    default: throw new Error('Unknown inlet mode ' + P.inlet);
+  }
+}
+
+// ---- core solver -----------------------------------------------------------------------
+function blankResult(P) {
+  const r = { valid: false, reason: '', choked_clamped: false };
+  ['T0','p0','rho0','a0','V0','q0','Tt0','pt0','Tt2','pt2','T04','pt4','T9','V9','M9','h9s','pi_d','pi_b',
+   'eta_b','eta_n','M2e','M4','f','f_st','phi','AFR','mdot_a','mdot_f','F','FA','Fs','Isp','TSFC_kgkNs',
+   'TSFC_kgNh','eta_th','eta_p','eta_o','tau_ram','pi_ram','pi_cycle','tau_comb','tau_cycle'].forEach(k => r[k] = NaN);
+  return r;
+}
+
+function solve(P) {
+  try { return solveInner(P); }
+  catch (err) { const r = blankResult(P); r.reason = String(err.message || err); return r; }
+}
+
+function solveInner(P) {
+  const air = makeGas(0.0, P.fuel, P);
+  const atm = isa25(P.h);
+  const T0 = atm.T, p0 = atm.p, rho0 = atm.rho;
+  const [cp0_a, h0_a, s0_a, g0_a] = gasProps(air, T0);
+  const a0 = Math.sqrt(g0_a * air.R * T0);
+  const V0 = P.M0 * a0;
+  const q0 = 0.5 * rho0 * V0 * V0;
+
+  const ht0 = h0_a + 0.5 * V0 * V0;
+  const Tt0 = invertT(air, ht0, 'h');
+  const s0_t0 = getS0(air, Tt0);
+  const pt0 = p0 * Math.exp((s0_t0 - s0_a) / air.R);
+
+  const [pi_d, inlet_info] = inletModel(P.M0, P);
+  const Tt2 = Tt0;
+  const pt2 = pt0 * pi_d;
+  const [cp2, h2, s0_2, g2] = gasProps(air, Tt2);
+
+  let eb;
+  if (!P.loss.comb_eff) eb = 1.0;
+  else if (P.p_c === null || P.p_c === undefined || !(P.p_c > 0)) eb = P.eta_b0;
+  else eb = P.eta_b0 * (1.0 - Math.exp(-pt2 / P.p_c));
+
+  const f_st = stoichF(P.fuel);
+  const res = blankResult(P);
+  Object.assign(res, { M0: P.M0, h: P.h, T0, p0, rho0, a0, V0, q0, Tt0, pt0, Tt2, pt2, pi_d, eta_b: eb,
+                       f_st, inlet_info, air, tau_ram: Tt2 / T0, pi_ram: pt2 / p0 });
+
+  let f, T04;
+  const QR = P.fuel.QR;
+  if (P.AFR === null || P.AFR === undefined) {
+    T04 = P.T04;
+    if (T04 <= Tt2) { res.reason = 'T04 <= Tt2 (no heat addition possible)'; res.T04 = T04; return res; }
+    const bal = ff => h2 + ff * eb * QR - (1 + ff) * getH(makeGas(ff, P.fuel, P), T04);
+    const f_hi = 1.05 * f_st;
+    if (bal(1e-12) >= 0 || bal(f_hi) <= 0) { res.reason = 'Energy balance out of lean range'; res.T04 = T04; return res; }
+    f = fzero(bal, 1e-12, f_hi);
+  } else {
+    f = 1.0 / P.AFR;
+    const gtmp = makeGas(f, P.fuel, P);
+    if (!gtmp.ok) { res.reason = 'Fuel-rich AFR'; return res; }
+    const bal = T => h2 + f * eb * QR - (1 + f) * getH(gtmp, T);
+    if (bal(Tt2) <= 0 || bal(4800) >= 0) { res.reason = 'AFR gives T04 outside [Tt2, 4800 K]'; return res; }
+    T04 = fzero(bal, Tt2, 4800.0);
+  }
+
+  const g4 = makeGas(f, P.fuel, P);
+  const phi = f / f_st;
+  Object.assign(res, { f, phi, AFR: 1.0 / f, T04, g4 });
+  if (!g4.ok || phi > 1.0 + 1e-9) { res.reason = 'Rich mixture (phi > 1)'; return res; }
+
+  let pi_b, M2e, M4, choked = false;
+  if (!P.loss.comb_p) { pi_b = 1.0; M2e = P.M2; M4 = P.M2; }
+  else if (P.use_rayleigh) {
+    const gb = gasProps(g4, 0.5 * (Tt2 + T04))[3];
+    const tau_eff = P.rayleigh_mass_corr ? Math.pow(1 + f, 2) * (g4.R / air.R) * (T04 / Tt2) : T04 / Tt2;
+    const lim = rayT(P.M4_max, gb) / tau_eff;
+    M2e = P.M2;
+    if (rayT(M2e, gb) > lim) {
+      choked = true;
+      if (rayT(1e-4, gb) >= lim) { res.reason = 'Severe thermal choking'; return res; }
+      M2e = fzero(m => rayT(m, gb) - lim, 1e-4, P.M4_max);
+    }
+    const target = rayT(M2e, gb) * tau_eff;
+    if (target >= 0.999999) { res.reason = 'Rayleigh M4 >= 1'; return res; }
+    M4 = fzero(m => rayT(m, gb) - target, M2e, 0.9999);
+    pi_b = P.pi_cold * rayP(M4, gb) / rayP(M2e, gb);
+  } else { pi_b = P.pi_b_fixed; M2e = P.M2; M4 = P.M2; }
+
+  const pt4 = pt2 * pi_b;
+  Object.assign(res, { pi_b, M2e, M4, pt4, choked_clamped: choked });
+  if (pt4 <= p0) { res.reason = 'pt4 <= p0 (no expansion)'; return res; }
+
+  const [cp4, h4, s0_4, g4_gam] = gasProps(g4, T04);
+  let en = P.eta_n;
+  if (!P.loss.nozzle) en = 1.0;
+  res.eta_n = en;
+  const s0_9s = s0_4 + g4.R * Math.log(p0 / pt4);
+  const T9s = invertT(g4, s0_9s, 's0');
+  const h9s = getH(g4, T9s);
+  const h9 = h4 - en * (h4 - h9s);
+  if (h9 >= h4) { res.reason = 'No enthalpy drop in nozzle'; return res; }
+  const T9 = invertT(g4, h9, 'h');
+  const [cp9, , s0_9, g9] = gasProps(g4, T9);
+  const V9 = Math.sqrt(Math.max(2.0 * (h4 - h9), 0.0));
+  const M9 = V9 / Math.sqrt(g9 * g4.R * T9);
+
+  const mdot_a = rho0 * V0 * P.A_in, mdot_f = f * mdot_a;
+  const Fs = (1 + f) * V9 - V0, F = mdot_a * Fs, FA = F / P.A_in;
+  const dKE = 0.5 * ((1 + f) * V9 * V9 - V0 * V0), q_fuel = f * QR;
+  const eta_th = dKE / q_fuel, eta_p = (V0 * Fs) / dKE, eta_o = (V0 * Fs) / q_fuel;
+
+  Object.assign(res, {
+    T9, V9, M9, h9s, mdot_a, mdot_f, F, FA, Fs, Isp: Fs / (f * C.g0),
+    TSFC_kgkNs: 1000.0 * f / Fs, TSFC_kgNh: 3600.0 * f / Fs, eta_th, eta_p, eta_o,
+    pi_cycle: pt4 / p0, tau_comb: T04 / Tt2, tau_cycle: T04 / T0,
+    valid: (Fs > 0) && (phi <= 1.0 + 1e-9)
+  });
+  if (!res.valid) res.reason = 'Non-positive net thrust';
+
+  res.st = [
+    { T: T0, p: p0, M: P.M0, gamma: g0_a, cp: cp0_a, h: h0_a, s: s0_a - air.R * Math.log(p0 / C.pref) },
+    { T: Tt2, p: pt2, M: M2e, gamma: g2, cp: cp2, h: h2, s: s0_2 - air.R * Math.log(pt2 / C.pref) },
+    { T: T04, p: pt4, M: M4, gamma: g4_gam, cp: cp4, h: h4, s: s0_4 - g4.R * Math.log(pt4 / C.pref) },
+    { T: T9, p: p0, M: M9, gamma: g9, cp: cp9, h: h9, s: s0_9 - g4.R * Math.log(p0 / C.pref) }
+  ];
+  const [T2s, p2s] = staticFromTotal(air, Tt2, pt2, M2e);
+  const [T4s, p4s] = staticFromTotal(g4, T04, pt4, M4);
+  const Tt9 = invertT(g4, h9 + 0.5 * V9 * V9, 'h');
+  const s0_t9 = getS0(g4, Tt9);
+  const pt9 = p0 * Math.exp((s0_t9 - s0_9) / g4.R);
+  const g2s = gasProps(air, T2s), g4s = gasProps(g4, T4s);
+  res.stations = [
+    { name: '0  Free stream',      M: P.M0, T: T0,  p: p0 / 1e3,  Tt: Tt0, pt: pt0 / 1e3, gamma: g0_a,    cp: cp0_a },
+    { name: '2  Combustor inlet',  M: M2e,  T: T2s, p: p2s / 1e3, Tt: Tt2, pt: pt2 / 1e3, gamma: g2s[3],  cp: g2s[0] },
+    { name: '4  Combustor exit',   M: M4,   T: T4s, p: p4s / 1e3, Tt: T04, pt: pt4 / 1e3, gamma: g4s[3],  cp: g4s[0] },
+    { name: '9  Nozzle exit',      M: M9,   T: T9,  p: p0 / 1e3,  Tt: Tt9, pt: pt9 / 1e3, gamma: g9,      cp: cp9 }
+  ];
+  const [ent, ebud] = entropyAndEnergy(res, P);
+  res.ent = ent; res.energy_budget = ebud;
+  return res;
+}
+
+function entropyAndEnergy(r, P) {
+  const air = r.air, g4 = r.g4, f = r.f, T0 = r.T0, p0 = r.p0;
+  const T_src = P.T_src_is_T04 ? r.T04 : P.T_src_value;
+  const lg = x => Math.log(x);
+  const a0 = gasProps(air, T0), at0 = gasProps(air, r.Tt0), at2 = gasProps(air, r.Tt2);
+  const g0p = gasProps(g4, T0), g4p = gasProps(g4, r.T04), g9p = gasProps(g4, r.T9);
+  const h0_a = a0[1], h0_g = g0p[1], h9 = g9p[1];
+  const s0_air = a0[2] - air.R * lg(p0 / C.pref);
+  const st0 = at0[2] - air.R * lg(r.pt0 / C.pref);
+  const st2 = at2[2] - air.R * lg(r.pt2 / C.pref);
+  const s0_g4 = g0p[2] - g4.R * lg(p0 / C.pref);
+  const s4 = g4p[2] - g4.R * lg(r.pt4 / C.pref);
+  const s9 = g9p[2] - g4.R * lg(p0 / C.pref);
+  const Q = f * r.eta_b * P.fuel.QR;
+  const e = { T_src };
+  e.inlet = st2 - st0;
+  e.comb = (1 + f) * s4 - st2 - f * s0_g4 - Q / T_src;
+  e.noz = (1 + f) * (s9 - s4);
+  e.exh_th = (1 + f) * ((h9 - h0_g) / T0 - (s9 - s0_g4));
+  e.exh_kin = 0.5 * (1 + f) * Math.pow(r.V9 - r.V0, 2) / T0;
+  e.tot = e.inlet + e.comb + e.noz + e.exh_th + e.exh_kin;
+  e.ident = (Q * (1 - T0 / T_src) - r.Fs * r.V0 + 0.5 * f * r.V0 * r.V0 + (h0_a - (1 + f) * h0_g) + T0 * (s0_g4 - s0_air)) / T0;
+  const eb = {};
+  eb.E_fuel = f * P.fuel.QR;
+  eb.E_unburn = f * (1 - r.eta_b) * P.fuel.QR;
+  eb.E_thrust = r.Fs * r.V0;
+  eb.E_wake = 0.5 * (1 + f) * Math.pow(r.V9 - r.V0, 2);
+  eb.E_exh_th = (1 + f) * (h9 - h0_g);
+  eb.E_inflow = 0.5 * f * r.V0 * r.V0 + (h0_a - (1 + f) * h0_g);
+  eb.closure_err = Math.abs((eb.E_unburn + eb.E_thrust + eb.E_wake + eb.E_exh_th - eb.E_inflow) - eb.E_fuel);
+  return [e, eb];
+}
+
+// ---- studies --------------------------------------------------------------------------
+function modelCases(P) {
+  const mk = (code, name, mode, loss) => { const Q = clonePar(P, { gas_mode: mode }); Q.loss = Object.assign({}, loss); return { code, name, P: Q, r: solve(Q) }; };
+  const real = P.loss;                       // the "real effects" switches chosen by the user
+  return [
+    mk('A', 'A: Ideal, const cp', 'const', NOLOSS),
+    mk('B', 'B: Ideal, var cp (rxn)', 'var_react', NOLOSS),
+    mk('C', 'C: Real, const cp', 'const', real),
+    mk('D', 'D: Real, var cp (rxn)', 'var_react', real),
+    mk('D2', 'D2: Real, var cp (air)', 'var_air', real)
+  ];
+}
+
+function lossAttribution(P, resA, resB) {
+  const lf = ['inlet', 'comb_p', 'comb_eff', 'nozzle'];
+  const labels = ['Variable cp + products (lossless)', 'Inlet shocks + friction', 'Combustor pressure loss', 'Combustion efficiency', 'Nozzle efficiency'];
+  const dF = [100 * (resB.F - resA.F) / resA.F], dE = [100 * (resB.eta_o - resA.eta_o) / resA.eta_o];
+  for (const k of lf) {
+    const Q = clonePar(P, { gas_mode: 'var_react' });
+    Q.loss = Object.assign({}, NOLOSS); Q.loss[k] = true;
+    const rk = solve(Q);
+    dF.push(100 * (rk.F - resB.F) / resB.F);
+    dE.push(100 * (rk.eta_o - resB.eta_o) / resB.eta_o);
+  }
+  return { labels, dF, dE };
+}
+
+function linspace(a, b, n) { const o = []; for (let i = 0; i < n; i++) o.push(a + (b - a) * i / (n - 1)); return o; }
+function range(a, step, b) { const o = []; const n = Math.round((b - a) / step); for (let i = 0; i <= n; i++) o.push(a + i * step); return o; }
+
+function sweepFourCases(cases, Ms) {
+  const fields = ['Fs', 'Isp', 'f', 'eta_o', 'F', 'TSFC_kgkNs'];
+  const out = { M: Ms };
+  fields.forEach(q => out[q] = cases.slice(0, 4).map(() => Ms.map(() => NaN)));
+  cases.slice(0, 4).forEach((c, ci) => {
+    Ms.forEach((M, i) => {
+      const r = solve(clonePar(c.P, { M0: M }));
+      if (r.valid) fields.forEach(q => out[q][ci][i] = r[q]);
+    });
+  });
+  return out;
+}
+
+function sweepMachFull(P, Ms, T04s, hs) {
+  const fields = ['Tt2', 'pt2', 'pi_d', 'pi_b', 'pi_ram', 'pi_cycle', 'tau_ram', 'tau_comb', 'M2e', 'M4', 'f', 'AFR', 'phi',
+                  'mdot_a', 'mdot_f', 'F', 'FA', 'Fs', 'Isp', 'TSFC_kgkNs', 'TSFC_kgNh', 'eta_th', 'eta_p', 'eta_o'];
+  const sw = { M: Ms, T04s, hs };
+  fields.forEach(q => sw[q] = T04s.map(() => Ms.map(() => NaN)));
+  T04s.forEach((T04, j) => Ms.forEach((M, i) => {
+    const r = solve(clonePar(P, { M0: M, T04, AFR: null }));
+    if (r.valid) fields.forEach(q => sw[q][j][i] = r[q]);
+  }));
+  // ideal comparison (Case A) at the nominal T04
+  const Pi = clonePar(P, { gas_mode: 'const', T04: P.T04, AFR: null }); Pi.loss = Object.assign({}, NOLOSS);
+  const idl = ['F', 'Fs', 'Isp', 'TSFC_kgkNs', 'eta_th', 'eta_p', 'eta_o'];
+  sw.idl = {}; idl.forEach(q => sw.idl[q] = Ms.map(() => NaN));
+  Ms.forEach((M, i) => { const r = solve(clonePar(Pi, { M0: M })); if (r.valid) idl.forEach(q => sw.idl[q][i] = r[q]); });
+  // real, nominal T04 (so the design T04 is always plotted even if it is not in the list)
+  sw.nom = {}; fields.forEach(q => sw.nom[q] = Ms.map(() => NaN));
+  Ms.forEach((M, i) => {
+    const r = solve(clonePar(P, { M0: M, AFR: null }));
+    if (r.valid) fields.forEach(q => sw.nom[q][i] = r[q]);
+  });
+  sw.FA_h = hs.map(h => Ms.map(M => { const r = solve(clonePar(P, { M0: M, h, AFR: null })); return r.valid ? r.FA : NaN; }));
+  return sw;
+}
+
+function sweep1d(Preal, field, vals) {
+  const Pideal = clonePar(Preal, { gas_mode: 'const' }); Pideal.loss = Object.assign({}, NOLOSS);
+  const R = { x: vals, Fa: [], Fi: [], Ispa: [], Ispi: [], ea: [], ei: [], Ta: [], Ti: [], T04a: [], T04i: [], phia: [] };
+  vals.forEach(v => {
+    const ov = {}; ov[field] = v;
+    const rr = solve(clonePar(Preal, ov));
+    const ri = solve(clonePar(Pideal, ov));
+    R.Fa.push(rr.valid ? rr.F / 1e3 : NaN); R.Ispa.push(rr.valid ? rr.Isp : NaN); R.ea.push(rr.valid ? 100 * rr.eta_o : NaN);
+    R.Ta.push(rr.valid ? rr.TSFC_kgkNs : NaN); R.T04a.push(rr.valid ? rr.T04 : NaN); R.phia.push(rr.valid ? rr.phi : NaN);
+    R.Fi.push(ri.valid ? ri.F / 1e3 : NaN); R.Ispi.push(ri.valid ? ri.Isp : NaN); R.ei.push(ri.valid ? 100 * ri.eta_o : NaN);
+    R.Ti.push(ri.valid ? ri.TSFC_kgkNs : NaN); R.T04i.push(ri.valid ? ri.T04 : NaN);
+  });
+  return R;
+}
+
+function sweepT04VsM(P, Ms, T04s) {
+  const sw = { Ms, T04s, f: [], Fs: [], Isp: [], eta_o: [] };
+  Ms.forEach(M => {
+    const rowf = [], rowF = [], rowI = [], rowE = [];
+    T04s.forEach(T => {
+      const r = solve(clonePar(P, { M0: M, T04: T, AFR: null }));
+      rowf.push(r.valid ? r.f : NaN); rowF.push(r.valid ? r.Fs : NaN); rowI.push(r.valid ? r.Isp : NaN); rowE.push(r.valid ? 100 * r.eta_o : NaN);
+    });
+    sw.f.push(rowf); sw.Fs.push(rowF); sw.Isp.push(rowI); sw.eta_o.push(rowE);
+  });
+  return sw;
+}
+
+function sweepEntropyMach(P, Ms) {
+  const sw = { M: Ms, shares: [], totals: [], energy: [], T_lost: [] };
+  Ms.forEach(M => {
+    const r = solve(clonePar(P, { M0: M, AFR: null }));
+    if (r.valid) {
+      const e = r.ent, v = [e.inlet, e.comb, e.noz, e.exh_th, e.exh_kin], b = r.energy_budget;
+      sw.shares.push(v.map(x => 100 * x / e.tot)); sw.totals.push(e.tot);
+      sw.energy.push([b.E_thrust, b.E_wake, b.E_exh_th, b.E_unburn].map(x => 100 * x / b.E_fuel));
+    } else { sw.shares.push([NaN, NaN, NaN, NaN, NaN]); sw.totals.push(NaN); sw.energy.push([NaN, NaN, NaN, NaN]); }
+  });
+  return sw;
+}
+
+function fuelBenchmark(P) {
+  return FUELS.map((fu, k) => {
+    const r = solve(clonePar(P, { fuel: fu, fuel_index: k, AFR: null }));
+    return { name: fu.name, short: fu.short, LHV: fu.QR / 1e6, valid: r.valid, reason: r.reason,
+             F: r.valid ? r.F / 1e3 : NaN, Fs: r.Fs, TSFC: r.TSFC_kgkNs, Isp: r.Isp, eta_o: r.valid ? 100 * r.eta_o : NaN,
+             phi: r.phi, f: r.f, AFR: r.AFR };
+  });
+}
+
+function envelopeMap(P, Ms, hs) {
+  const F = [], I = [];
+  hs.forEach(h => {
+    const rowF = [], rowI = [];
+    Ms.forEach(M => {
+      const r = solve(clonePar(P, { M0: M, h, AFR: null }));
+      rowF.push(r.valid ? r.F / 1e3 : NaN); rowI.push(r.valid ? r.Isp : NaN);
+    });
+    F.push(rowF); I.push(rowI);
+  });
+  return { M: Ms, h: hs, F, I };
+}
+
+function tsPath(r) {
+  const Tpts = [r.T0, r.Tt2, r.T04, r.T9];
+  const pp = [r.p0, r.pt2, r.pt4, r.p0];
+  const gs = [r.air, r.g4, r.g4];
+  const N = 60;
+  let T = [], s = [], s_curr = 0.0;
+  const spts = [0.0];
+  for (let k = 0; k < 3; k++) {
+    const g = gs[k];
+    const Tk = linspace(Tpts[k], Tpts[k + 1], N);
+    const sk = [];
+    if (Math.abs(Tpts[k + 1] - Tpts[k]) < 1e-6) {
+      const pk = linspace(pp[k], pp[k + 1], N);
+      for (let j = 0; j < N; j++) sk.push(s_curr - g.R * Math.log(pk[j] / pp[k]));
+    } else {
+      const m = Math.log(pp[k + 1] / pp[k]) / Math.log(Tpts[k + 1] / Tpts[k]);
+      const s0s = getS0(g, Tpts[k]);
+      for (let j = 0; j < N; j++) sk.push(s_curr + (getS0(g, Tk[j]) - s0s) - g.R * m * Math.log(Tk[j] / Tpts[k]));
+    }
+    T = T.concat(Tk); s = s.concat(sk);
+    s_curr = sk[N - 1]; spts.push(s_curr);
+  }
+  const Tk = linspace(r.T9, r.T0, N);
+  const s09 = getS0(r.g4, r.T9);
+  Tk.forEach(t => { T.push(t); s.push(s_curr + (getS0(r.g4, t) - s09)); });
+  return { T, s, Tpts, spts };
+}
+
+// ---- adiabatic flame temperature ------------------------------------------------------------
+function adiabaticFlameT(fuel, phi, T_in, P) {
+  const Pf = clonePar(P, { gas_mode: 'var_react', h_datum: '298K' });
+  const f = phi * stoichF(fuel);
+  const air = makeGas(0, fuel, Pf), prod = makeGas(f, fuel, Pf);
+  const h_in = getH(air, T_in);
+  return fzero(T => h_in + f * fuel.QR - (1 + f) * getH(prod, T), T_in, 4500.0);
+}
+
+// ---- verification suite (same four blocks as the MATLAB script) --------------------------------
+function runVerification(P) {
+  const out = [];
+  const chk = (block, label, val, exp, tol) => out.push({ block, label, val, exp, tol, pass: Math.abs(val - exp) <= tol });
+
+  // Block 1
+  const Pi = clonePar(P, { M0: 3.0, h: 10000, T04: 2000, AFR: null, gas_mode: 'const', h_datum: '0K' });
+  Pi.loss = Object.assign({}, NOLOSS);
+  const ri = solve(Pi);
+  const tau_r = 1 + 0.5 * (gamma0 - 1) * 9.0;
+  const Tt2_an = ri.T0 * tau_r;
+  const f_an = cp0 * (2000 - Tt2_an) / (Pi.fuel.QR - cp0 * 2000);
+  const T9_an = 2000 / tau_r;
+  const V9_an = Math.sqrt(2 * cp0 * (2000 - T9_an));
+  const Fs_an = (1 + f_an) * V9_an - ri.V0;
+  const B1 = 'Block 1: ideal and zero-fuel limits';
+  chk(B1, 'Ideal const-cp: Tt2 = T0 (1 + (g-1)/2 M0^2)', ri.Tt2, Tt2_an, 1e-8);
+  chk(B1, 'Isentropic inlet: s2 = s0', ri.st[1].s, ri.st[0].s, 1e-8);
+  chk(B1, 'Isentropic nozzle: s9 = s4', ri.st[3].s, ri.st[2].s, 1e-8);
+  chk(B1, 'Analytical f', ri.f, f_an, 1e-10);
+  chk(B1, 'Analytical V9 [m/s]', ri.V9, V9_an, 1e-6);
+  chk(B1, 'Analytical Fs [N s/kg]', ri.Fs, Fs_an, 1e-6);
+  chk(B1, 'Efficiency identity: eta_o = eta_th eta_p', ri.eta_o, ri.eta_th * ri.eta_p, 1e-12);
+  const Pzf = clonePar(Pi); Pzf.fuel = Object.assign({}, Pi.fuel, { QR: 1e14 });
+  const rzf = solve(Pzf);
+  chk(B1, 'Zero-fuel limit: eta_th = 1 - 1/tau_r', rzf.eta_th, 1 - 1 / tau_r, 1e-6);
+  chk(B1, 'Zero-fuel limit: eta_p = 2 V0 / (V9 + V0)', rzf.eta_p, 2 * rzf.V0 / (rzf.V9 + rzf.V0), 1e-6);
+  const P12 = clonePar(P, { h: 12000 }); P12.loss = Object.assign({}, NOLOSS);
+  const P18 = clonePar(P12, { h: 18000 });
+  const r12 = solve(P12), r18 = solve(P18);
+  chk(B1, 'Isothermal stratosphere: Fs invariant (12 vs 18 km)', r18.Fs, r12.Fs, 1e-6 * r12.Fs);
+  chk(B1, 'Isothermal stratosphere: F scales with rho0', r18.F / r12.F, r18.rho0 / r12.rho0, 1e-9);
+  const rRich = solve(clonePar(P, { T04: 3500, AFR: null }));
+  const rLow = solve(clonePar(P, { M0: 6.0, T04: 1200, AFR: null }));
+  chk(B1, 'Guardrail: rich mixture rejected', rRich.valid ? 0 : 1, 1, 0);
+  chk(B1, 'Guardrail: T04 <= Tt2 rejected', rLow.valid ? 0 : 1, 1, 0);
+
+  // Block 2
+  const B2 = 'Block 2: energy and entropy closure';
+  const cm = ['const', 'var_react', 'const', 'var_react', 'var_air'];
+  const cl = [NOLOSS, NOLOSS, ALLLOSS, ALLLOSS, ALLLOSS];
+  const lab = ['A (ideal, const)', 'B (ideal, var rxn)', 'C (real, const)', 'D (real, var rxn)', 'D2 (real, var air)'];
+  for (let k = 0; k < 5; k++) {
+    const Pk = clonePar(P, { gas_mode: cm[k] }); Pk.loss = Object.assign({}, cl[k]);
+    const rk = solve(Pk);
+    if (!rk.valid) { chk(B2, lab[k] + ': design point valid', 0, 1, 0); continue; }
+    chk(B2, lab[k] + ': sum of s_gen = exergy identity', rk.ent.tot, rk.ent.ident, 1e-7 * Math.abs(rk.ent.tot));
+    chk(B2, lab[k] + ': 1st-law fuel energy closure', rk.energy_budget.closure_err, 0, 1e-5);
+    const b = [rk.ent.inlet, rk.ent.comb, rk.ent.noz, rk.ent.exh_th, rk.ent.exh_kin];
+    chk(B2, lab[k] + ': all 5 s_gen buckets >= 0', Math.min(...b) >= -1e-9 ? 1 : 0, 1, 0);
+    if (k === 0) chk(B2, 'Ideal A: inlet and nozzle s_gen = 0', Math.abs(rk.ent.inlet) + Math.abs(rk.ent.noz), 0, 1e-9);
+  }
+
+  // Block 3
+  const B3 = 'Block 3: NASA-7 thermo and shock tables';
+  const air = makeGas(0, P.fuel, clonePar(P, { gas_mode: 'var_air', h_datum: '298K' }));
+  chk(B3, 'NASA-7 dry air cp(300 K) ~ 1003.6', getCp(air, 300), 1003.6, 2.0);
+  chk(B3, 'NASA-7 dry air cp(1000 K) ~ 1142.8', getCp(air, 1000), 1142.8, 2.0);
+  chk(B3, 'NASA-7 dry air cp(2000 K) ~ 1250.9', getCp(air, 2000), 1250.9, 2.0);
+  const am = gasProps(air, 1000 - 1e-7), ap = gasProps(air, 1000 + 1e-7);
+  chk(B3, '1000 K C0 stitch: |dh| < 1e-2 J/kg', Math.abs(ap[1] - am[1]), 0, 1e-2);
+  chk(B3, '1000 K C0 stitch: |ds0| < 1e-5', Math.abs(ap[2] - am[2]), 0, 1e-5);
+  const Tg = linspace(500, 1500, 2001);
+  let ih = 0, is = 0;
+  for (let i = 1; i < Tg.length; i++) {
+    const c1 = getCp(air, Tg[i - 1]), c2 = getCp(air, Tg[i]), d = Tg[i] - Tg[i - 1];
+    ih += 0.5 * (c1 + c2) * d; is += 0.5 * (c1 / Tg[i - 1] + c2 / Tg[i]) * d;
+  }
+  chk(B3, 'dh(500 to 1500 K) = integral of cp dT', getH(air, 1500) - getH(air, 500), ih, 10.0);
+  chk(B3, 'ds0(500 to 1500 K) = integral of cp/T dT', getS0(air, 1500) - getS0(air, 500), is, 0.05);
+  chk(B3, 'T(h) round trip at 1700 K', invertT(air, getH(air, 1700), 'h'), 1700, 1e-6);
+  chk(B3, 'T(s0) round trip at 1700 K', invertT(air, getS0(air, 1700), 's0'), 1700, 1e-6);
+  const [pr2, M22] = normalShock(2.0, 1.4), [pr3] = normalShock(3.0, 1.4);
+  const ob = obliqueShock(3.0, 10 * Math.PI / 180, 1.4, 0.90);
+  chk(B3, 'NACA-1135 normal M1=2: M2 = 0.57735', M22, 0.57735, 1e-4);
+  chk(B3, 'NACA-1135 normal M1=2: pt2/pt1 = 0.72087', pr2, 0.72087, 1e-4);
+  chk(B3, 'NACA-1135 normal M1=3: pt2/pt1 = 0.32834', pr3, 0.32834, 1e-4);
+  chk(B3, 'NACA-1135 oblique M=3, 10 deg: beta = 27.38 deg', ob.beta * 180 / Math.PI, 27.383, 0.02);
+  chk(B3, 'NACA-1135 oblique M=3, 10 deg: M2 = 2.5050', ob.M2, 2.5050, 1e-3);
+  chk(B3, 'NACA-1135 oblique M=3, 10 deg: pt2/pt1 = 0.96308', ob.pr, 0.96308, 1e-4);
+  const Pm = clonePar(P, { inlet: 'mil' }); Pm.loss = Object.assign({}, ALLLOSS);
+  chk(B3, 'MIL-E-5008B pi_d(M=2) = 0.925', inletModel(2.0, Pm)[0], 0.925, 1e-6);
+  chk(B3, 'MIL-E-5008B continuous at M = 5', inletModel(4.999, Pm)[0], inletModel(5.001, Pm)[0], 1e-3);
+
+  // Block 4
+  const B4 = 'Block 4: flame temperature vs NASA CEA';
+  const jet = FUELS[0], ch4 = FUELS[2];
+  const T_ch4_06 = adiabaticFlameT(ch4, 0.6, 300, P), T_ch4_10 = adiabaticFlameT(ch4, 1.0, 300, P);
+  const T_jet_06 = adiabaticFlameT(jet, 0.6, 300, P), T_jet_10 = adiabaticFlameT(jet, 1.0, 300, P);
+  chk(B4, 'Lean CH4 (phi=0.6) vs CEA 1667 K', T_ch4_06, 1667, 20);
+  chk(B4, 'Lean Jet-A (phi=0.6) vs CEA 1698 K', T_jet_06, 1698, 25);
+  chk(B4, 'Stoich CH4 exceeds CEA 2226 K (no dissociation)', T_ch4_10 > 2226 + 50 ? 1 : 0, 1, 0);
+  chk(B4, 'Stoich Jet-A exceeds CEA 2266 K (no dissociation)', T_jet_10 > 2266 + 80 ? 1 : 0, 1, 0);
+
+  const phi_grid = linspace(0.3, 1.0, 29);
+  return {
+    checks: out, nfail: out.filter(c => !c.pass).length, ntot: out.length,
+    flame: {
+      phi: phi_grid,
+      jet: phi_grid.map(p => adiabaticFlameT(jet, p, 300, P)),
+      ch4: phi_grid.map(p => adiabaticFlameT(ch4, p, 300, P)),
+      cea_phi: [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+      cea_ch4: [1282, 1480, 1667, 1839, 1997, 2134, 2226],
+      cea_jet: [1306, 1506, 1698, 1877, 2040, 2180, 2266],
+      over: { ch4: T_ch4_10 - 2226, jet: T_jet_10 - 2266 }
+    }
+  };
+}
+
+return {
+  C, FUELS, NOLOSS, ALLLOSS, R_air, MW_air, cp0, gamma0, defaultConfig, clonePar, stoichF,
+  makeGas, gasProps, getH, getS0, getCp, solve, inletModel, normalShock, obliqueShock,
+  modelCases, lossAttribution, sweepFourCases, sweepMachFull, sweep1d, sweepT04VsM, sweepEntropyMach,
+  fuelBenchmark, envelopeMap, tsPath, adiabaticFlameT, runVerification, linspace, range, isa25
+};
+})();
+if (typeof module !== 'undefined') module.exports = RJ;
+
+</script>
+<script>
+/* =========================================================================
+   Dashboard application. Depends on RJ (model.js).
+   ========================================================================= */
+(function () {
+'use strict';
+
+const $ = (s, r) => (r || document).querySelector(s);
+const FUELS = RJ.FUELS;
+const P = RJ.defaultConfig();
+const UI = { afr: 30, pc: 8000, tab: 'overview', preset: 0 };
+
+// ---------- helpers ----------------------------------------------------------------------
+const fin = Number.isFinite;
+const fmt = (v, d) => fin(v) ? (Math.abs(v) < 0.5 * Math.pow(10, -(d === undefined ? 2 : d)) ? 0 : v).toLocaleString('en-US', { minimumFractionDigits: d === undefined ? 2 : d, maximumFractionDigits: d === undefined ? 2 : d }) : '—';
+const pct = (v, d) => fin(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d === undefined ? 1 : d) + '%' : '—';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const KPIDEF = [];
+let memo = {};
+const memoize = (k, fn) => (memo[k] === undefined ? (memo[k] = fn()) : memo[k]);
+
+function niceTicks(min, max, n) {
+  if (!(max > min)) { max = min + 1; }
+  const span = max - min, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), norm = step0 / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step + 1e-9) * step, hi = Math.ceil(max / step - 1e-9) * step;
+  const t = [];
+  for (let v = lo; v <= hi + step * 1e-6; v += step) t.push(+v.toPrecision(12));
+  return { ticks: t, lo, hi, step };
+}
+const tickFmt = step => v => {
+  const d = step >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(step) - 1e-9));
+  return Math.abs(v) >= 10000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v.toFixed(d);
+};
+
+// ---------- line chart ------------------------------------------------------------------
+function lineChart(el, cfg) {
+  el.classList.add('chart');
+  el._cfg = cfg; el._hidden = el._hidden || new Set();
+  el._draw = () => drawLine(el);
+  drawLine(el);
+}
+function drawLine(el) {
+  const cfg = el._cfg, hid = el._hidden;
+  const W = Math.max(280, el.clientWidth || 640), H = cfg.height || 270;
+  const m = { l: 58, r: 14, t: 8, b: 42 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const vis = cfg.series.filter(s => !hid.has(s.name));
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  cfg.series.forEach(s => s.x.forEach(v => { if (fin(v)) { xmin = Math.min(xmin, v); xmax = Math.max(xmax, v); } }));
+  vis.forEach(s => s.y.forEach(v => { if (fin(v)) { ymin = Math.min(ymin, v); ymax = Math.max(ymax, v); } }));
+  const legend = cfg.series.length > 1 || cfg.legend ? '<div class="legend">' + cfg.series.map((s, i) =>
+    `<button type="button" data-i="${i}" aria-pressed="${!hid.has(s.name)}"><i class="${s.dash === 'dash' ? 'dash' : s.dash === 'dot' ? 'dot' : ''}" style="border-color:${s.color}"></i>${esc(s.name)}</button>`).join('') + '</div>' : '';
+  if (!fin(ymin) || !fin(xmin)) {
+    el.innerHTML = legend + `<div class="empty">No valid points in this range for the current settings.</div>`;
+    bindLegend(el); return;
+  }
+  if (cfg.xmin !== undefined) xmin = cfg.xmin; if (cfg.xmax !== undefined) xmax = cfg.xmax;
+  if (cfg.ymin !== undefined) ymin = cfg.ymin; else if (cfg.zero) ymin = Math.min(0, ymin);
+  if (cfg.ymax !== undefined) ymax = cfg.ymax;
+  if (ymax === ymin) { ymax += 1; ymin -= 1; }
+  const pad = (ymax - ymin) * 0.05;
+  const yt = niceTicks(cfg.ymin !== undefined || cfg.zero ? ymin : ymin - pad, cfg.ymax !== undefined ? ymax : ymax + pad, 5);
+  const xt = niceTicks(xmin, xmax, Math.max(3, Math.min(8, Math.floor(iw / 80))));
+  const x0 = cfg.xmin !== undefined ? xmin : xt.lo, x1 = cfg.xmax !== undefined ? xmax : xt.hi;
+  const sx = v => m.l + (v - x0) / (x1 - x0) * iw;
+  const sy = v => m.t + ih - (v - yt.lo) / (yt.hi - yt.lo) * ih;
+  const yf = tickFmt(yt.step), xf = cfg.xtick || tickFmt(xt.step);
+  let g = '';
+  yt.ticks.forEach(t => { g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 7}" y="${sy(t) + 4}" text-anchor="end">${(cfg.ytick || yf)(t)}</text>`; });
+  xt.ticks.forEach(t => { if (t >= x0 - 1e-9 && t <= x1 + 1e-9) g += `<line class="ax" x1="${sx(t)}" x2="${sx(t)}" y1="${m.t + ih}" y2="${m.t + ih + 4}"/><text x="${sx(t)}" y="${m.t + ih + 17}" text-anchor="middle">${xf(t)}</text>`; });
+  g += `<line class="ax" x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}"/><line class="ax" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${m.t + ih}"/>`;
+  g += `<text class="axl" x="${m.l + iw / 2}" y="${H - 6}" text-anchor="middle">${cfg.xlabel || ''}</text>`;
+  g += `<text class="axl" transform="translate(13 ${m.t + ih / 2}) rotate(-90)" text-anchor="middle">${cfg.ylabel || ''}</text>`;
+  (cfg.vlines || []).forEach(v => { if (v.x >= x0 && v.x <= x1) g += `<line class="vl" x1="${sx(v.x)}" x2="${sx(v.x)}" y1="${m.t}" y2="${m.t + ih}"/><text x="${sx(v.x) + 4}" y="${m.t + 11}">${esc(v.label || '')}</text>`; });
+  vis.forEach(s => {
+    let d = '', pen = false;
+    s.x.forEach((xv, i) => {
+      const yv = s.y[i];
+      if (!fin(xv) || !fin(yv)) { pen = false; return; }
+      d += (pen ? 'L' : 'M') + sx(xv).toFixed(1) + ' ' + sy(yv).toFixed(1); pen = true;
+    });
+    const da = s.dash === 'dash' ? '7 5' : s.dash === 'dot' ? '2 4' : 'none';
+    g += `<path d="${d}" fill="none" style="stroke:${s.color}" stroke-width="${s.width || 2.2}" stroke-dasharray="${da}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  (cfg.points || []).forEach(p => { if (fin(p.x) && fin(p.y)) g += `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${p.r || 4.5}" style="fill:${p.color || 'var(--accent)'};stroke:var(--surface)" stroke-width="1.5"/>` + (p.label ? `<text x="${sx(p.x) + 7}" y="${sy(p.y) - 6}" style="fill:var(--fg)">${esc(p.label)}</text>` : ''); });
+  g += `<line class="cross" id="cx" y1="${m.t}" y2="${m.t + ih}" style="display:none"/>`;
+  vis.forEach((s, i) => { g += `<circle id="dot${i}" r="3.6" style="fill:${s.color};stroke:var(--surface);display:none" stroke-width="1.5"/>`; });
+  g += `<rect id="hov" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+  el.style.position = 'relative';
+  el.innerHTML = legend + `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(cfg.title || cfg.ylabel || 'chart')}">${g}</svg><div class="tt" hidden></div>`;
+  bindLegend(el);
+  // hover
+  const svg = el.querySelector('svg'), tt = el.querySelector('.tt'), hov = el.querySelector('#hov'), cx = el.querySelector('#cx');
+  const xsAll = [...new Set(vis.flatMap(s => s.x.filter(fin)))].sort((a, b) => a - b);
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+    const xv = x0 + (px - m.l) / iw * (x1 - x0);
+    let best = xsAll[0]; xsAll.forEach(v => { if (Math.abs(v - xv) < Math.abs(best - xv)) best = v; });
+    cx.setAttribute('x1', sx(best)); cx.setAttribute('x2', sx(best)); cx.style.display = '';
+    let rows = '';
+    vis.forEach((s, i) => {
+      let bi = -1, bd = Infinity; s.x.forEach((v, k) => { const d = Math.abs(v - best); if (d < bd && fin(s.y[k])) { bd = d; bi = k; } });
+      const dot = el.querySelector('#dot' + i);
+      if (bi >= 0 && bd < 1e-9 + (x1 - x0) / 400) {
+        dot.setAttribute('cx', sx(s.x[bi])); dot.setAttribute('cy', sy(s.y[bi])); dot.style.display = '';
+        rows += `<div class="r"><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${(s.fmt || cfg.yfmt || (v => fmt(v, 2)))(s.y[bi])}</b></div>`;
+      } else dot.style.display = 'none';
+    });
+    tt.innerHTML = `<div style="margin-bottom:3px;color:var(--muted)">${cfg.xname || cfg.xlabel || 'x'} = <b style="color:var(--fg)">${(cfg.xfmt || (v => fmt(v, 2)))(best)}</b></div>` + rows;
+    tt.hidden = false;
+    const er = el.getBoundingClientRect(); let left = ev.clientX - er.left + 14;
+    if (left + tt.offsetWidth > er.width) left = ev.clientX - er.left - tt.offsetWidth - 14;
+    tt.style.left = Math.max(0, left) + 'px'; tt.style.top = (ev.clientY - er.top + 10) + 'px';
+  };
+  const leave = () => { tt.hidden = true; cx.style.display = 'none'; el.querySelectorAll('circle[id^=dot]').forEach(c => c.style.display = 'none'); };
+  hov.addEventListener('pointermove', move); hov.addEventListener('pointerleave', leave);
+}
+function bindLegend(el) {
+  el.querySelectorAll('.legend button').forEach(b => b.addEventListener('click', () => {
+    const n = el._cfg.series[+b.dataset.i].name;
+    if (el._hidden.has(n)) el._hidden.delete(n); else el._hidden.add(n);
+    el._draw();
+  }));
+}
+
+// ---------- bar chart (grouped or stacked) -------------------------------------------------------
+function barChart(el, cfg) {
+  el.classList.add('chart'); el._cfg = cfg; el._draw = () => drawBars(el); drawBars(el);
+}
+function drawBars(el) {
+  const cfg = el._cfg, W = Math.max(280, el.clientWidth || 640), H = cfg.height || 270;
+  const m = { l: 58, r: 12, t: 8, b: cfg.rot ? 74 : 46 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const nC = cfg.cats.length, nS = cfg.series.length;
+  let ymax = -Infinity, ymin = 0;
+  cfg.cats.forEach((c, i) => {
+    if (cfg.stacked) { let s = 0; cfg.series.forEach(se => { if (fin(se.values[i])) s += se.values[i]; }); ymax = Math.max(ymax, s); }
+    else cfg.series.forEach(se => { if (fin(se.values[i])) { ymax = Math.max(ymax, se.values[i]); ymin = Math.min(ymin, se.values[i]); } });
+  });
+  if (cfg.ymax !== undefined) ymax = cfg.ymax;
+  if (!fin(ymax)) { el.innerHTML = '<div class="empty">No valid points.</div>'; return; }
+  const yt = niceTicks(ymin, cfg.ymax !== undefined ? ymax : ymax * 1.04, 5), sy = v => m.t + ih - (v - yt.lo) / (yt.hi - yt.lo) * ih, yf = tickFmt(yt.step);
+  const gw = iw / nC, bw = cfg.stacked ? Math.min(46, gw * 0.62) : Math.min(40, gw * 0.78 / nS);
+  const legend = nS > 1 ? '<div class="legend">' + cfg.series.map(s => `<span style="display:inline-flex;align-items:center;gap:6px"><i class="sw" style="background:${s.color};display:inline-block;width:10px;height:10px;border-radius:2px"></i>${esc(s.name)}</span>`).join('') + '</div>' : '';
+  let g = '';
+  yt.ticks.forEach(t => g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}"/><text x="${m.l - 7}" y="${sy(t) + 4}" text-anchor="end">${yf(t)}</text>`);
+  g += `<line class="ax" x1="${m.l}" x2="${W - m.r}" y1="${sy(0)}" y2="${sy(0)}"/>`;
+  cfg.cats.forEach((c, i) => {
+    const cxm = m.l + gw * (i + 0.5);
+    let acc = 0;
+    cfg.series.forEach((se, k) => {
+      const v = se.values[i]; if (!fin(v)) return;
+      let x, y, h;
+      if (cfg.stacked) { x = cxm - bw / 2; y = sy(acc + v); h = sy(acc) - sy(acc + v); acc += v; }
+      else { x = cxm - (nS * bw) / 2 + k * bw; y = Math.min(sy(v), sy(0)); h = Math.abs(sy(v) - sy(0)); }
+      g += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw - (cfg.stacked ? 0 : 2)).toFixed(1)}" height="${Math.max(h, 0.5).toFixed(1)}" rx="2" style="fill:${se.color}"/>`;
+      if (cfg.labels && !cfg.stacked && gw > 54) g += `<text x="${x + bw / 2 - 1}" y="${y - 4}" text-anchor="middle" style="fill:var(--fg)">${(cfg.vfmt || yf)(v)}</text>`;
+    });
+    const lab = String(c);
+    g += cfg.rot ? `<text transform="translate(${cxm} ${sy(0) + 14}) rotate(-35)" text-anchor="end">${esc(lab)}</text>` : `<text x="${cxm}" y="${m.t + ih + 17}" text-anchor="middle">${esc(lab)}</text>`;
+    g += `<rect class="hv" data-i="${i}" x="${m.l + gw * i}" y="${m.t}" width="${gw}" height="${ih}" fill="transparent"/>`;
+  });
+  g += `<line class="ax" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${m.t + ih}"/>`;
+  g += `<text class="axl" transform="translate(13 ${m.t + ih / 2}) rotate(-90)" text-anchor="middle">${cfg.ylabel || ''}</text>`;
+  if (cfg.xlabel) g += `<text class="axl" x="${m.l + iw / 2}" y="${H - 5}" text-anchor="middle">${cfg.xlabel}</text>`;
+  el.style.position = 'relative';
+  el.innerHTML = legend + `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(cfg.title || cfg.ylabel || 'bar chart')}">${g}</svg><div class="tt" hidden></div>`;
+  const tt = el.querySelector('.tt');
+  el.querySelectorAll('.hv').forEach(r => {
+    r.addEventListener('pointermove', ev => {
+      const i = +r.dataset.i;
+      tt.innerHTML = `<div style="color:var(--muted);margin-bottom:3px"><b style="color:var(--fg)">${esc(cfg.cats[i])}</b></div>` +
+        cfg.series.map(s => `<div class="r"><span><i style="background:${s.color}"></i>${esc(s.name)}</span><b>${(cfg.tfmt || cfg.vfmt || (v => fmt(v, 2)))(s.values[i])}</b></div>`).join('');
+      tt.hidden = false;
+      const er = el.getBoundingClientRect(); let left = ev.clientX - er.left + 14;
+      if (left + tt.offsetWidth > er.width) left = ev.clientX - er.left - tt.offsetWidth - 14;
+      tt.style.left = Math.max(0, left) + 'px'; tt.style.top = (ev.clientY - er.top + 10) + 'px';
+    });
+    r.addEventListener('pointerleave', () => tt.hidden = true);
+  });
+}
+
+// ---------- heat map (canvas) ----------------------------------------------------------------------
+const RAMP = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+function rampColor(t) {
+  t = Math.min(1, Math.max(0, t)) * (RAMP.length - 1);
+  const i = Math.min(RAMP.length - 2, Math.floor(t)), f = t - i, a = RAMP[i], b = RAMP[i + 1];
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+}
+function heatmap(el, cfg) {
+  el.classList.add('chart'); el._cfg = cfg; el._draw = () => drawHeat(el); drawHeat(el);
+}
+function drawHeat(el) {
+  const cfg = el._cfg, W = Math.max(280, el.clientWidth || 600), H = cfg.height || 330;
+  const m = { l: 52, r: 62, t: 8, b: 42 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  el.style.position = 'relative';
+  el.innerHTML = `<canvas class="heat" style="width:${W}px;height:${H}px"></canvas><div class="tt" hidden></div>`;
+  const cv = el.querySelector('canvas'), dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext('2d'); c.scale(dpr, dpr);
+  const fg = cssVar('--fg'), muted = cssVar('--muted'), line = cssVar('--line'), surf2 = cssVar('--surface2'), surf = cssVar('--surface');
+  const xs = cfg.x, ys = cfg.y, nx = xs.length, ny = ys.length;
+  let zmin = Infinity, zmax = -Infinity;
+  cfg.z.forEach(r => r.forEach(v => { if (fin(v)) { zmin = Math.min(zmin, v); zmax = Math.max(zmax, v); } }));
+  if (!fin(zmin)) { zmin = 0; zmax = 1; }
+  if (zmax === zmin) zmax = zmin + 1;
+  const cw = iw / nx, ch = ih / ny;
+  c.font = '11px ' + cssVar('--font-body');
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const v = cfg.z[j][i], x = m.l + i * cw, y = m.t + ih - (j + 1) * ch;
+    if (fin(v)) { c.fillStyle = rampColor((v - zmin) / (zmax - zmin)); c.fillRect(x, y, cw + 0.6, ch + 0.6); }
+    else {
+      c.fillStyle = surf2; c.fillRect(x, y, cw + 0.6, ch + 0.6);
+      c.strokeStyle = line; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y + ch); c.lineTo(x + cw, y); c.stroke();
+    }
+  }
+  c.strokeStyle = line; c.lineWidth = 1; c.strokeRect(m.l, m.t, iw, ih);
+  // axes
+  c.fillStyle = muted; c.textAlign = 'center';
+  const xt = niceTicks(xs[0], xs[nx - 1], 6), yt = niceTicks(ys[0], ys[ny - 1], 5);
+  const px = v => m.l + (v - xs[0]) / (xs[nx - 1] - xs[0]) * (iw - cw) + cw / 2;
+  const py = v => m.t + ih - ((v - ys[0]) / (ys[ny - 1] - ys[0]) * (ih - ch) + ch / 2);
+  xt.ticks.forEach(t => { if (t >= xs[0] - 1e-9 && t <= xs[nx - 1] + 1e-9) c.fillText(t.toFixed(t % 1 ? 1 : 0), px(t), m.t + ih + 15); });
+  c.textAlign = 'right';
+  yt.ticks.forEach(t => { if (t >= ys[0] - 1e-9 && t <= ys[ny - 1] + 1e-9) c.fillText(cfg.yfmt ? cfg.yfmt(t) : t, m.l - 6, py(t) + 4); });
+  c.fillStyle = fg; c.textAlign = 'center'; c.fillText(cfg.xlabel || '', m.l + iw / 2, H - 6);
+  c.save(); c.translate(12, m.t + ih / 2); c.rotate(-Math.PI / 2); c.fillText(cfg.ylabel || '', 0, 0); c.restore();
+  // colour bar
+  const bx = W - m.r + 14, bw = 12;
+  for (let k = 0; k < ih; k++) { c.fillStyle = rampColor(1 - k / ih); c.fillRect(bx, m.t + k, bw, 1.5); }
+  c.fillStyle = muted; c.textAlign = 'left';
+  const zt = niceTicks(zmin, zmax, 4);
+  zt.ticks.forEach(t => { if (t >= zmin && t <= zmax) c.fillText(tickFmt(zt.step)(t), bx + bw + 4, m.t + ih - (t - zmin) / (zmax - zmin) * ih + 4); });
+  // design point
+  if (cfg.marker && fin(cfg.marker.x) && cfg.marker.x >= xs[0] && cfg.marker.x <= xs[nx - 1] && cfg.marker.y >= ys[0] && cfg.marker.y <= ys[ny - 1]) {
+    const mx = px(cfg.marker.x), my = py(cfg.marker.y);
+    c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); c.arc(mx, my, 6, 0, 7); c.stroke();
+    c.lineWidth = 1.6; c.strokeStyle = '#111'; c.beginPath(); c.arc(mx, my, 6, 0, 7); c.stroke();
+  }
+  const tt = el.querySelector('.tt');
+  cv.addEventListener('pointermove', ev => {
+    const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const i = Math.floor((x - m.l) / cw), j = Math.floor((m.t + ih - y) / ch);
+    if (i < 0 || i >= nx || j < 0 || j >= ny) { tt.hidden = true; return; }
+    const v = cfg.z[j][i];
+    tt.innerHTML = `M₀ = <b>${xs[i].toFixed(2)}</b>, h = <b>${(ys[j] / 1000).toFixed(1)} km</b><br>${cfg.zname}: <b>${fin(v) ? fmt(v, cfg.zd) + ' ' + cfg.zunit : 'no valid solution'}</b>`;
+    tt.hidden = false;
+    let left = x + 14; if (left + tt.offsetWidth > r.width) left = x - tt.offsetWidth - 14;
+    tt.style.left = left + 'px'; tt.style.top = (y + 10) + 'px';
+  });
+  cv.addEventListener('pointerleave', () => tt.hidden = true);
+}
+
+// ---------- small HTML builders -------------------------------------------------------------------------
+function table(heads, rows, opt) {
+  opt = opt || {};
+  return '<div class="scroll"><table><thead><tr>' + heads.map(h => `<th>${h}</th>`).join('') + '</tr></thead><tbody>' +
+    rows.map(r => `<tr${r.hl ? ' class="hl"' : ''}>` + r.cells.map((c, i) => `<td class="${i ? 'n' : ''}">${c}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+}
+const card = (title, sub, body, cls) => `<section class="card ${cls || ''}">${title ? `<h3>${title}</h3>` : ''}${sub ? `<p class="sub">${sub}</p>` : ''}${body}</section>`;
+let uid = 0;
+const chartCard = (title, sub, extra) => { const id = 'c' + (++uid); return { id, html: card(title, sub, `<div class="chart" id="${id}"></div>${extra || ''}`) }; };
+
+// ---------- state calculations -------------------------------------------------------------------------------
+let CASES, PRIMARY, RA, RB, RD, ATTR;
+function compute() {
+  memo = {};
+  const base = RJ.modelCases(P);
+  CASES = base;
+  RA = base[0].r; RB = base[1].r;
+  // primary result: the user's gas model + real-effect switches; design T04 or AFR as set
+  const Pp = RJ.clonePar(P);
+  PRIMARY = RJ.solve(Pp);
+  RD = base[3].r;
+  ATTR = RJ.lossAttribution(P, RA, RB);
+}
+const gasLabel = { const: 'constant cp', var_air: 'variable cp, air only', var_react: 'variable cp with products' };
+const lossOn = () => Object.entries(P.loss).filter(e => e[1]).map(e => ({ inlet: 'inlet', comb_p: 'combustor Δp', comb_eff: 'η_b', nozzle: 'nozzle' }[e[0]]));
+
+// ---------- KPI strip ---------------------------------------------------------------------------------------------
+function renderKPIs() {
+  const r = PRIMARY, a = RA;
+  const dl = (v, ref) => fin(v) && fin(ref) ? `<span class="${v >= ref ? 'up' : 'down'}"><b>${pct(100 * (v - ref) / ref)}</b></span> vs ideal` : '&nbsp;';
+  let status;
+  if (!r.valid) status = `<span class="pill bad">No valid solution</span> <span>${esc(r.reason)}</span>`;
+  else if (r.choked_clamped) status = `<span class="pill warn">Thermal choke clamp active</span> <span>combustor inlet Mach reduced to ${fmt(r.M2e, 3)}</span>`;
+  else status = `<span class="pill good">Valid design point</span>`;
+  const sub = `<span>${esc(P.fuel.name)}</span><span>·</span><span>${gasLabel[P.gas_mode]}</span><span>·</span><span>losses: ${lossOn().join(', ') || 'none (ideal)'}</span>`;
+  const t = [
+    ['Net thrust', fmt(r.F / 1e3, 2), 'kN', dl(r.F, a.F)],
+    ['Specific thrust', fmt(r.Fs, 1), 'N·s/kg', dl(r.Fs, a.Fs)],
+    ['Specific impulse', fmt(r.Isp, 0), 's', dl(r.Isp, a.Isp)],
+    ['TSFC', fmt(r.TSFC_kgkNs, 3), 'kg/(kN·s)', `fuel ${fmt(r.mdot_f, 3)} kg/s`],
+    ['Overall efficiency', fmt(100 * r.eta_o, 1), '%', dl(r.eta_o, a.eta_o)],
+    ['Mixture', fmt(r.phi, 3), 'φ', `AFR ${fmt(r.AFR, 1)} · f ${fmt(r.f, 4)}`],
+    ['Combustor exit', fmt(r.T04, 0), 'K', `M₄ ${fmt(r.M4, 3)} · π_b ${fmt(r.pi_b, 3)}`],
+    ['Inlet recovery', fmt(r.pi_d, 3), 'π_d', `p_t2 ${fmt(r.pt2 / 1e3, 0)} kPa · η_b ${fmt(r.eta_b, 3)}`]
+  ];
+  $('#kpis').innerHTML = `<div class="status">${status}${sub.length ? '<span class="sep"></span>' : ''}${sub}</div>` +
+    `<div class="kpis">` + t.map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v">${r.valid || ['Combustor exit', 'Mixture', 'Inlet recovery'].includes(k[0]) ? k[1] : '—'}<span class="u">${k[2]}</span></div><div class="d">${k[3]}</div></div>`).join('') + '</div>';
+}
+
+// ---------- schematic ---------------------------------------------------------------------------------------------------
+function tempColor(T) {
+  const stops = [[200, [58, 110, 176]], [700, [96, 170, 190]], [1200, [235, 196, 80]], [1700, [230, 120, 40]], [2300, [200, 50, 30]]];
+  if (T <= stops[0][0]) return `rgb(${stops[0][1].join(',')})`;
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (T <= stops[i + 1][0]) {
+      const f = (T - stops[i][0]) / (stops[i + 1][0] - stops[i][0]), a = stops[i][1], b = stops[i + 1][1];
+      return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
+    }
+  }
+  return `rgb(${stops[4][1].join(',')})`;
+}
+function schematic(r) {
+  const cy = 112, X0 = 150, X1 = 860;
+  const gx = x => ((x - X0) / (X1 - X0)).toFixed(3);
+  const stopsT = [[150, r.T0], [330, r.Tt2], [440, r.Tt2], [560, r.T04], [650, r.T04], [720, r.T04 * 0.97], [860, r.T9]];
+  const grad = stopsT.map(s => `<stop offset="${gx(s[0])}" stop-color="${tempColor(s[1])}"/>`).join('');
+  const hh = [[150, 46], [250, 34], [330, 24], [420, 34], [440, 40], [650, 40], [720, 24], [860, 56]];
+  const top = hh.map(p => `${p[0]},${cy - p[1]}`), bot = hh.slice().reverse().map(p => `${p[0]},${cy + p[1]}`);
+  const poly = top.concat(bot).join(' ');
+  const wallTop = 'M' + top.join(' L'), wallBot = 'M' + hh.map(p => `${p[0]},${cy + p[1]}`).join(' L');
+  const arrow = (x, y, len) => `<path d="M${x} ${y} h${len} m-7 -4 l7 4 l-7 4" fill="none" stroke="var(--muted)" stroke-width="1.6"/>`;
+  const sta = [[118, '0'], [430, '2'], [650, '4'], [862, '9']];
+  return `<svg class="sch" viewBox="0 0 960 252" role="img" aria-label="Ramjet schematic coloured by total temperature">
+    <defs><linearGradient id="tg" x1="0" x2="1" y1="0" y2="0">${grad}</linearGradient>
+    <linearGradient id="cbar" x1="0" x2="1">${[200, 700, 1200, 1700, 2300].map((t, i) => `<stop offset="${i / 4}" stop-color="${tempColor(t)}"/>`).join('')}</linearGradient></defs>
+    <polygon points="${poly}" fill="url(#tg)" opacity="0.92"/>
+    <path d="${wallTop}" fill="none" stroke="var(--fg)" stroke-width="3.4" stroke-linejoin="round"/>
+    <path d="${wallBot}" fill="none" stroke="var(--fg)" stroke-width="3.4" stroke-linejoin="round"/>
+    <polygon points="46,${cy} 310,${cy - 17} 330,${cy - 17} 330,${cy + 17} 310,${cy + 17}" fill="var(--surface)" stroke="var(--fg)" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="46" y1="${cy}" x2="150" y2="${cy - 46}" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <line x1="46" y1="${cy}" x2="150" y2="${cy + 46}" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <path d="M470 ${cy - 40} l12 16 h-24 z M470 ${cy + 40} l12 -16 h-24 z" fill="var(--fg)" opacity="0.8"/>
+    ${arrow(8, cy - 20, 34)}${arrow(8, cy + 20, 34)}${arrow(876, cy - 20, 62)}${arrow(876, cy + 20, 62)}
+    ${sta.map(s => `<line x1="${s[0]}" y1="40" x2="${s[0]}" y2="${cy + 70}" stroke="var(--muted)" stroke-dasharray="3 4"/><circle cx="${s[0]}" cy="26" r="13" fill="var(--surface)" stroke="var(--fg)" stroke-width="1.6"/><text x="${s[0]}" y="31" text-anchor="middle" style="font-size:15px;font-weight:700">${s[1]}</text>`).join('')}
+    <text x="236" y="${cy + 78}" text-anchor="middle" style="fill:var(--muted)">inlet ramps + terminal shock</text>
+    <text x="545" y="${cy + 78}" text-anchor="middle" style="fill:var(--muted)">combustor (Rayleigh heat addition)</text>
+    <text x="790" y="${cy + 78}" text-anchor="middle" style="fill:var(--muted)">nozzle</text>
+    <rect x="360" y="234" width="240" height="9" fill="url(#cbar)" rx="2"/><text x="360" y="229" style="fill:var(--muted)">total temperature 200 K</text><text x="600" y="229" text-anchor="end" style="fill:var(--muted)">2300 K</text>
+  </svg>`;
+}
+
+// ---------- tabs ----------------------------------------------------------------------------------------------------------------
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'cycle', label: 'Cycle and gas' },
+  { id: 'mach', label: 'Mach sweep' },
+  { id: 'altitude', label: 'Altitude, T04, AFR' },
+  { id: 'secondlaw', label: 'Second law' },
+  { id: 'fuels', label: 'Fuels' },
+  { id: 'envelope', label: 'Operating envelope' },
+  { id: 'verify', label: 'Verification' }
+];
+const M_RANGE = RJ.range(2, 0.1, 6);
+const pLabel = () => `${PRIMARY.valid ? '' : ''}`;
+const C = {
+  a: 'var(--s-a)', b: 'var(--s-b)', c: 'var(--s-c)', d: 'var(--s-d)', e: 'var(--s-e)',
+  q: ['var(--q1)', 'var(--q2)', 'var(--q3)', 'var(--q4)', 'var(--q5)']
+};
+const kmFmt = v => fmt(v, 1);
+const designLine = () => [{ x: P.M0, label: 'design M₀' }];
+
+function renderTab() {
+  uid = 0;
+  const view = $('#view'); const jobs = [];
+  const add = (cc, fn) => { jobs.push([cc.id, fn]); return cc.html; };
+  let html = '';
+  const t = UI.tab;
+  if (t === 'overview') html = tabOverview(add);
+  else if (t === 'cycle') html = tabCycle(add);
+  else if (t === 'mach') html = tabMach(add);
+  else if (t === 'altitude') html = tabAltitude(add);
+  else if (t === 'secondlaw') html = tabSecond(add);
+  else if (t === 'fuels') html = tabFuels(add);
+  else if (t === 'envelope') html = tabEnvelope(add);
+  else html = tabVerify(add);
+  view.innerHTML = html;
+  jobs.forEach(j => { const e = document.getElementById(j[0]); if (e) j[1](e); });
+}
+
+// ----- overview
+function tabOverview(add) {
+  let h = '';
+  const r = PRIMARY;
+  if (!r.valid && !r.stations) h += `<div class="banner">Design point not solvable: ${esc(r.reason)}. Adjust the controls; sweeps below still show where valid solutions exist.</div>`;
+  else {
+    const S = r.stations;
+    h += card('Flow path', 'Gas path coloured by total temperature at the current design point. Stations follow the script: 0 free stream, 2 combustor inlet, 4 combustor exit, 9 nozzle exit.',
+      schematic(r) + '<div class="stations">' + S.map(s => `<div class="st"><h4>${esc(s.name)}</h4><dl>
+        <dt>Mach</dt><dd>${fmt(s.M, 3)}</dd><dt>T static</dt><dd>${fmt(s.T, 1)} K</dd><dt>T total</dt><dd>${fmt(s.Tt, 1)} K</dd>
+        <dt>p static</dt><dd>${fmt(s.p, 2)} kPa</dd><dt>p total</dt><dd>${fmt(s.pt, 1)} kPa</dd><dt>γ</dt><dd>${fmt(s.gamma, 4)}</dd><dt>cp</dt><dd>${fmt(s.cp, 0)} J/kgK</dd></dl></div>`).join('') + '</div>');
+  }
+  // inlet detail
+  if (PRIMARY.inlet_info && String(P.inlet) === 'ramps' && P.loss.inlet) {
+    const ii = PRIMARY.inlet_info;
+    const rows = ii.ramps.map((q, k) => ({ cells: [`Ramp ${k + 1}`, fmt(q.M_in, 3), fmt(q.deg, 1) + (Math.abs(q.deg - q.deg_used) > 0.05 ? ` (clamped to ${fmt(q.deg_used, 1)})` : ''), fmt(q.beta, 2), fmt(q.pr, 4), fmt(q.M_out, 3)] }));
+    rows.push({ cells: ['Terminal normal shock', fmt(ii.M_pre_ns, 3), '—', '—', fmt(ii.pr_ns, 4), fmt(ii.M_pre_ns > 1 ? RJ.normalShock(ii.M_pre_ns, 1.4)[1] : ii.M_pre_ns, 3)] });
+    rows.push({ cells: ['Subsonic diffuser', '—', '—', '—', fmt(P.pi_dsub, 4), '—'] });
+    rows.push({ hl: true, cells: ['Total inlet recovery π_d', '', '', '', fmt(PRIMARY.pi_d, 4), ''] });
+    h += card('Inlet shock train', 'Weak oblique ramps, each turning angle clamped to the chosen fraction of the detachment limit, then a terminal normal shock and a subsonic diffuser.',
+      table(['Element', 'M in', 'Turn (deg)', 'Shock β (deg)', 'p_t ratio', 'M out'], rows));
+  }
+  // four-case
+  const rows4 = CASES.map(c => { const q = c.r; return { hl: false, cells: [esc(c.name), fmt(q.f, 5), fmt(q.phi, 3), fmt(q.Fs, 1), fmt(q.Isp, 0), fmt(q.TSFC_kgkNs, 3), fmt(100 * q.eta_o, 2), q.ent ? fmt(q.ent.tot, 0) : '—'] }; });
+  h += card('Four-case factorial comparison', 'A and B are lossless; C and D use the real-effects switches in the left panel. cp model changes between A/B and C/D (and D2 uses air properties for the products).',
+    table(['Case', 'f', 'φ', 'Fs (N·s/kg)', 'Isp (s)', 'TSFC kg/(kN·s)', 'η_o (%)', 's_gen J/(kg·K)'], rows4));
+  // deviation
+  const mets = [['Net thrust (kN)', x => x.F / 1e3, 2], ['Specific thrust (N·s/kg)', x => x.Fs, 1], ['Fuel flow (kg/s)', x => x.mdot_f, 4], ['TSFC (kg/(kN·s))', x => x.TSFC_kgkNs, 3],
+    ['Isp (s)', x => x.Isp, 0], ['Thermal efficiency (%)', x => 100 * x.eta_th, 2], ['Propulsive efficiency (%)', x => 100 * x.eta_p, 2], ['Overall efficiency (%)', x => 100 * x.eta_o, 2]];
+  const rowsD = mets.map(m => { const v = m[1](RD), a = m[1](RA); return { cells: [m[0], fmt(v, m[2]), fmt(a, m[2]), pct(100 * (v - a) / a)] }; });
+  const attrCard = (() => {
+    const mx = Math.max(15, ...ATTR.dF.map(Math.abs), ...ATTR.dE.map(Math.abs));
+    const bar = (v, col) => { const w = Math.min(36, Math.abs(v) / mx * 36); const left = v >= 0 ? 50 : 50 - w; return `<div class="bar"><div class="fill" style="left:${left}%;width:${w}%;background:${col}"></div><div class="val" style="${v >= 0 ? `left:calc(${50 + w}% + 2px)` : `right:calc(${50 + w}% + 2px)`}">${pct(v, 2)}</div></div>`; };
+    return card('Single-loss attribution', 'First row: variable cp with products against Case A. Other rows: one loss switched on alone against lossless Case B (design point).',
+      '<div class="attr">' + ATTR.labels.map((l, i) => `<div class="r"><div class="name">${l}</div><div class="bars">${bar(ATTR.dF[i], 'var(--s-d)')}${bar(ATTR.dE[i], 'var(--s-b)')}</div></div>`).join('') + '</div>' +
+      '<div class="tl"><span><i style="background:var(--s-d)"></i>net thrust change</span><span><i style="background:var(--s-b)"></i>overall efficiency change</span></div>');
+  })();
+  h += `<div class="grid2">${card('Real (Case D) against ideal (Case A)', 'Case D is real losses with variable cp and products; Case A is the lossless constant-cp reference.', table(['Metric', 'Real D', 'Ideal A', 'Change'], rowsD))}${attrCard}</div>`;
+  return h;
+}
+
+// ----- cycle and gas
+function tabCycle(add) {
+  let h = '';
+  const ts = memoize('ts', () => {
+    const o = {};
+    [['A', RA], ['B', RB], ['D', RD]].forEach(([k, q]) => { o[k] = (q.g4 && Number.isFinite(q.T9) && Number.isFinite(q.pt4)) ? RJ.tsPath(q) : null; });
+    return o;
+  });
+  const cT = chartCard('Temperature–entropy diagram', 'Entropy datum is the free-stream state. The dotted loop is the ideal constant-cp cycle, dashed is lossless with variable cp, solid is the real case. Dots mark stations 0, 2, 4, 9 of the real case.');
+  h += add(cT, el => {
+    const ser = [];
+    if (ts.A) ser.push({ name: 'A ideal, const cp', x: ts.A.s, y: ts.A.T, color: C.a, dash: 'dot', width: 2 });
+    if (ts.B) ser.push({ name: 'B ideal, var cp', x: ts.B.s, y: ts.B.T, color: C.b, dash: 'dash', width: 2 });
+    if (ts.D) ser.push({ name: 'D real, var cp', x: ts.D.s, y: ts.D.T, color: C.d, width: 2.6 });
+    const pts = ts.D ? ts.D.Tpts.map((T, i) => ({ x: ts.D.spts[i], y: T, label: ['0', '2', '4', '9'][i] })) : [];
+    lineChart(el, { series: ser, points: pts, xlabel: 'Entropy s − s₀ (J/(kg·K))', ylabel: 'Temperature (K)', height: 330, xname: 's', yfmt: v => fmt(v, 0) + ' K', xfmt: v => fmt(v, 0) });
+  });
+  const Tg = RJ.range(250, 25, 3000);
+  const Pa = RJ.clonePar(P, { gas_mode: 'var_air' }), Pr = RJ.clonePar(P, { gas_mode: 'var_react' });
+  const gAir = RJ.makeGas(0, P.fuel, Pa), fUse = fin(RD.f) ? RD.f : 0.03, gPr = RJ.makeGas(fUse, P.fuel, Pr);
+  const cpA = Tg.map(T => RJ.gasProps(gAir, T)), cpP = Tg.map(T => RJ.gasProps(gPr, T));
+  const cCp = chartCard('Specific heat cp(T)', `GRI-Mech 3.0 NASA-7 polynomials, stitched at 1000 K. Products curve at the Case D fuel/air ratio f = ${fmt(fUse, 4)}.`);
+  h += `<div class="grid2">` + add(cCp, el => lineChart(el, { series: [
+      { name: 'Dry air', x: Tg, y: cpA.map(q => q[0]), color: C.b },
+      { name: 'Combustion products', x: Tg, y: cpP.map(q => q[0]), color: C.d },
+      { name: 'Constant model', x: Tg, y: Tg.map(() => RJ.cp0), color: C.a, dash: 'dash' }],
+    xlabel: 'Temperature (K)', ylabel: 'cp (J/(kg·K))', yfmt: v => fmt(v, 1), xfmt: v => fmt(v, 0) + ' K', xname: 'T', ymin: 900 }));
+  const cG = chartCard('Specific heat ratio γ(T)', 'γ = cp / (cp − R). Variable properties fall well below the constant 1.4 at combustor temperatures.');
+  h += add(cG, el => lineChart(el, { series: [
+      { name: 'Dry air', x: Tg, y: cpA.map(q => q[3]), color: C.b },
+      { name: 'Combustion products', x: Tg, y: cpP.map(q => q[3]), color: C.d },
+      { name: 'Constant model', x: Tg, y: Tg.map(() => 1.4), color: C.a, dash: 'dash' }],
+    xlabel: 'Temperature (K)', ylabel: 'γ (–)', yfmt: v => fmt(v, 4), xfmt: v => fmt(v, 0) + ' K', xname: 'T', ymin: 1.2, ymax: 1.42 })) + `</div>`;
+  const Ms = RJ.range(1, 0.05, 6);
+  const mk = (mode, extra) => Ms.map(M => RJ.inletModel(M, Object.assign(RJ.clonePar(P, { inlet: mode }), { loss: { inlet: true, comb_p: true, comb_eff: true, nozzle: true } }, extra || {}))[0]);
+  const nsOnly = Ms.map(M => RJ.normalShock(M, 1.4)[0]);
+  const cI = chartCard('Inlet total-pressure recovery', 'Your ramp configuration against the MIL-E-5008B correlation and a single normal shock. Ramp angle of 0 skips that ramp.');
+  h += add(cI, el => lineChart(el, { series: [
+      { name: 'Ramps (current angles)', x: Ms, y: mk('ramps'), color: C.d },
+      { name: 'MIL-E-5008B', x: Ms, y: mk('mil'), color: C.b, dash: 'dash' },
+      { name: 'Normal shock only', x: Ms, y: nsOnly, color: C.a, dash: 'dot' }],
+    xlabel: 'Flight Mach number M₀', ylabel: 'π_d = p_t2 / p_t0', yfmt: v => fmt(v, 4), vlines: designLine(), ymax: 1, xname: 'M₀', height: 300 }));
+  return h;
+}
+
+// ----- Mach sweep
+function tabMach(add) {
+  const sw = memoize('swM', () => RJ.sweepMachFull(P, M_RANGE, [1800, 2000, 2200, 2400], [0, 6000, 10000, 15000, 20000]));
+  const s4 = memoize('s4', () => RJ.sweepFourCases(CASES, M_RANGE));
+  const nom = sw.nom, id = sw.idl, X = M_RANGE;
+  const T = `T₀₄ = ${fmt(P.T04, 0)} K, h = ${fmt(P.h / 1000, 1)} km`;
+  const base = { xlabel: 'Flight Mach number M₀', vlines: designLine(), xname: 'M₀', xfmt: v => fmt(v, 2), height: 260 };
+  const dm = (cc, mkcfg) => add(cc, el => lineChart(el, Object.assign({}, base, mkcfg)));
+  const pair = (name, f, idk, y, extra) => Object.assign({ series: [{ name: 'Real model', x: X, y: nom[f] || y, color: C.d }, { name: 'Ideal (A)', x: X, y: id[idk], color: C.a, dash: 'dash' }] }, extra);
+  let h = `<p class="note" style="margin:0">All curves: real model = your gas model with the real-effects switches on, ${T}. Click legend entries to hide a curve. Missing points mean no valid solution (rich mixture, choke, or no thrust).</p>`;
+  h += '<div class="grid2">';
+  h += dm(chartCard('Net thrust', 'Capture area ' + fmt(P.A_in, 4) + ' m²'), pair('', 'F', 'F', nom.F.map(v => v / 1e3), { series: [{ name: 'Real model', x: X, y: nom.F.map(v => v / 1e3), color: C.d }, { name: 'Ideal (A)', x: X, y: id.F.map(v => v / 1e3), color: C.a, dash: 'dash' }], ylabel: 'Thrust (kN)', zero: true, yfmt: v => fmt(v, 2) + ' kN' }));
+  h += dm(chartCard('Specific thrust'), pair('', 'Fs', 'Fs', null, { ylabel: 'Fs (N·s/kg)', zero: true, yfmt: v => fmt(v, 1) }));
+  h += dm(chartCard('Specific impulse'), pair('', 'Isp', 'Isp', null, { ylabel: 'Isp (s)', zero: true, yfmt: v => fmt(v, 0) + ' s' }));
+  h += dm(chartCard('Thrust-specific fuel consumption'), pair('', 'TSFC_kgkNs', 'TSFC_kgkNs', null, { ylabel: 'TSFC (kg/(kN·s))', zero: true, yfmt: v => fmt(v, 3) }));
+  h += dm(chartCard('Efficiencies', 'Thermal, propulsive and overall; η_o = η_th × η_p. Propulsive efficiency can pass 100% at high Mach because the standard definition counts the fuel mass in the jet.'), { series: [
+    { name: 'η_th real', x: X, y: nom.eta_th.map(v => 100 * v), color: C.b }, { name: 'η_p real', x: X, y: nom.eta_p.map(v => 100 * v), color: C.c },
+    { name: 'η_o real', x: X, y: nom.eta_o.map(v => 100 * v), color: C.d, width: 3 }, { name: 'η_o ideal', x: X, y: id.eta_o.map(v => 100 * v), color: C.a, dash: 'dash' }],
+    ylabel: 'Efficiency (%)', zero: true, yfmt: v => fmt(v, 1) + ' %' });
+  h += dm(chartCard('Real against ideal gap', 'Percentage change from ideal Case A.'), { series: [
+    { name: 'Specific thrust', x: X, y: nom.Fs.map((v, i) => 100 * (v / id.Fs[i] - 1)), color: C.d },
+    { name: 'Isp', x: X, y: nom.Isp.map((v, i) => 100 * (v / id.Isp[i] - 1)), color: C.b },
+    { name: 'η_o', x: X, y: nom.eta_o.map((v, i) => 100 * (v / id.eta_o[i] - 1)), color: C.c }],
+    ylabel: 'Change from ideal (%)', yfmt: v => pct(v, 1) });
+  const names = ['A ideal, const', 'B ideal, var', 'C real, const', 'D real, var'], cols = [C.a, C.b, C.c, C.d], dashes = ['dot', 'dash', 'dash', undefined];
+  h += dm(chartCard('Four cases: specific thrust'), { series: names.map((n, i) => ({ name: n, x: X, y: s4.Fs[i], color: cols[i], dash: dashes[i] })), ylabel: 'Fs (N·s/kg)', zero: true });
+  h += dm(chartCard('Four cases: specific impulse'), { series: names.map((n, i) => ({ name: n, x: X, y: s4.Isp[i], color: cols[i], dash: dashes[i] })), ylabel: 'Isp (s)', zero: true });
+  h += dm(chartCard('Cycle pressure ratios', 'p_t2 / p0 after the inlet and p_t4 / p0 after the combustor.'), { series: [
+    { name: 'p_t2 / p0 (ram)', x: X, y: nom.pi_ram, color: C.b }, { name: 'p_t4 / p0 (cycle)', x: X, y: nom.pi_cycle, color: C.d }], ylabel: 'Pressure ratio (–)', zero: true, yfmt: v => fmt(v, 1) });
+  h += dm(chartCard('Cycle temperature ratios'), { series: [
+    { name: 'Tt2 / T0 (ram)', x: X, y: nom.tau_ram, color: C.b }, { name: 'T04 / Tt2 (combustor)', x: X, y: nom.tau_comb, color: C.d }], ylabel: 'Temperature ratio (–)', zero: true, yfmt: v => fmt(v, 2) });
+  h += dm(chartCard('Component total-pressure recovery'), { series: [
+    { name: 'Inlet π_d', x: X, y: nom.pi_d, color: C.b }, { name: 'Combustor π_b', x: X, y: nom.pi_b, color: C.d }], ylabel: 'p_t out / p_t in (–)', yfmt: v => fmt(v, 4), ymax: 1 });
+  h += dm(chartCard('Combustor Mach numbers', 'Inlet Mach M2e is reduced automatically when thermal choking would occur; M4 is capped by the safety ceiling.'), { series: [
+    { name: 'M2e (inlet)', x: X, y: nom.M2e, color: C.b }, { name: 'M4 (exit)', x: X, y: nom.M4, color: C.d }], ylabel: 'Mach number (–)', zero: true, yfmt: v => fmt(v, 3) });
+  h += '</div>';
+  return h;
+}
+
+// ----- altitude / T04 / AFR
+function tabAltitude(add) {
+  const sw = memoize('swM', () => RJ.sweepMachFull(P, M_RANGE, [1800, 2000, 2200, 2400], [0, 6000, 10000, 15000, 20000]));
+  const hs = RJ.range(0, 1000, 25000), afrs = RJ.range(18, 2, 80);
+  const Rh = memoize('Rh', () => RJ.sweep1d(P, 'h', hs)), Ra = memoize('Ra', () => RJ.sweep1d(P, 'AFR', afrs));
+  const Ms5 = [2, 3, 4, 5, 6], T04r = RJ.linspace(1100, 2500, 57);
+  const St = memoize('St', () => RJ.sweepT04VsM(P, Ms5, T04r));
+  const hk = hs.map(v => v / 1000);
+  let h = '<div class="grid2">';
+  const mk = (cc, cfg) => add(cc, el => lineChart(el, cfg));
+  h += mk(chartCard('Thrust against altitude', `M₀ = ${fmt(P.M0, 2)}, T₀₄ = ${fmt(P.T04, 0)} K. Thrust follows ambient density; the ideal case is flat in specific thrust above 11 km.`), { series: [
+    { name: 'Real model', x: hk, y: Rh.Fa, color: C.d }, { name: 'Ideal (A)', x: hk, y: Rh.Fi, color: C.a, dash: 'dash' }], xlabel: 'Altitude (km)', ylabel: 'Thrust (kN)', zero: true, vlines: [{ x: P.h / 1000, label: 'design' }], xname: 'h', xfmt: v => fmt(v, 0) + ' km', yfmt: v => fmt(v, 2) + ' kN' });
+  h += mk(chartCard('Specific impulse against altitude'), { series: [
+    { name: 'Real model', x: hk, y: Rh.Ispa, color: C.d }, { name: 'Ideal (A)', x: hk, y: Rh.Ispi, color: C.a, dash: 'dash' }], xlabel: 'Altitude (km)', ylabel: 'Isp (s)', vlines: [{ x: P.h / 1000, label: 'design' }], xname: 'h', xfmt: v => fmt(v, 0) + ' km', yfmt: v => fmt(v, 0) + ' s' });
+  h += mk(chartCard('Specific impulse against air-fuel ratio', 'Fixed-AFR operation: T₀₄ follows from the energy balance. Leaner mixtures give higher Isp and lower thrust.'), { series: [
+    { name: 'Real model', x: afrs, y: Ra.Ispa, color: C.d }, { name: 'Ideal (A)', x: afrs, y: Ra.Ispi, color: C.a, dash: 'dash' }], xlabel: 'Air-fuel ratio (–)', ylabel: 'Isp (s)', xname: 'AFR', yfmt: v => fmt(v, 0) + ' s', xfmt: v => fmt(v, 0) });
+  h += mk(chartCard('Combustor exit temperature against air-fuel ratio'), { series: [
+    { name: 'Real model', x: afrs, y: Ra.T04a, color: C.d }, { name: 'Ideal (A)', x: afrs, y: Ra.T04i, color: C.a, dash: 'dash' }], xlabel: 'Air-fuel ratio (–)', ylabel: 'T₀₄ (K)', xname: 'AFR', yfmt: v => fmt(v, 0) + ' K', xfmt: v => fmt(v, 0) });
+  h += mk(chartCard('Thrust against air-fuel ratio'), { series: [
+    { name: 'Real model', x: afrs, y: Ra.Fa, color: C.d }, { name: 'Ideal (A)', x: afrs, y: Ra.Fi, color: C.a, dash: 'dash' }], xlabel: 'Air-fuel ratio (–)', ylabel: 'Thrust (kN)', zero: true, xname: 'AFR', yfmt: v => fmt(v, 2) + ' kN', xfmt: v => fmt(v, 0) });
+  h += mk(chartCard('Thrust per capture area by altitude', 'F / A_in against Mach number for five altitudes.'), { series: sw.hs.map((hv, i) => ({ name: (hv / 1000) + ' km', x: M_RANGE, y: sw.FA_h[i].map(v => v / 1e3), color: C.q[i] })), xlabel: 'Flight Mach number M₀', ylabel: 'F / A_in (kN/m²)', zero: true, xname: 'M₀', yfmt: v => fmt(v, 1) });
+  const fam = (key, cc, ylabel, f, y) => mk(cc, { series: sw.T04s.map((tv, i) => ({ name: 'T₀₄ ' + tv + ' K', x: M_RANGE, y: sw[key][i].map(f), color: C.q[i + 1] })), xlabel: 'Flight Mach number M₀', ylabel, zero: true, xname: 'M₀', vlines: designLine(), yfmt: y });
+  h += fam('Fs', chartCard('Specific thrust, T₀₄ family'), 'Fs (N·s/kg)', v => v, v => fmt(v, 1));
+  h += fam('Isp', chartCard('Specific impulse, T₀₄ family'), 'Isp (s)', v => v, v => fmt(v, 0) + ' s');
+  h += fam('eta_o', chartCard('Overall efficiency, T₀₄ family'), 'η_o (%)', v => 100 * v, v => fmt(v, 1) + ' %');
+  h += fam('f', chartCard('Fuel-air ratio, T₀₄ family'), 'f (–)', v => v, v => fmt(v, 4));
+  const stS = (key, title, ylabel, f, y) => mk(chartCard(title, 'Fixed Mach numbers; the left end of each curve starts where heat addition becomes possible.'), { series: St.Ms.map((mv, i) => ({ name: 'M₀ = ' + mv, x: T04r, y: St[key][i].map(f), color: C.q[i] })), xlabel: 'Combustor exit temperature T₀₄ (K)', ylabel, zero: true, vlines: [{ x: P.T04, label: 'design' }], xname: 'T₀₄', xfmt: v => fmt(v, 0) + ' K', yfmt: y });
+  h += stS('Fs', 'Specific thrust against T₀₄', 'Fs (N·s/kg)', v => v, v => fmt(v, 1));
+  h += stS('Isp', 'Specific impulse against T₀₄', 'Isp (s)', v => v, v => fmt(v, 0) + ' s');
+  h += '</div>';
+  return h;
+}
+
+// ----- second law
+function tabSecond(add) {
+  const comp = ['Inlet', 'Combustor', 'Nozzle', 'Exhaust (thermal)', 'Exhaust (wake KE)'];
+  const kcol = ['var(--k-inlet)', 'var(--k-comb)', 'var(--k-noz)', 'var(--k-exth)', 'var(--k-wake)'];
+  if (!RA.ent || !RD.ent) return `<div class="banner">The second-law analysis needs a valid ideal (A) and real (D) design point. ${esc(RD.reason || RA.reason || '')}</div>`;
+  const eA = RA.ent, eD = RD.ent;
+  const bA = [eA.inlet, eA.comb, eA.noz, eA.exh_th, eA.exh_kin], bD = [eD.inlet, eD.comb, eD.noz, eD.exh_th, eD.exh_kin];
+  const rows = comp.map((c, i) => ({ cells: [c, fmt(bA[i], 1), fmt(100 * bA[i] / eA.tot, 1) + ' %', fmt(bD[i], 1), fmt(100 * bD[i] / eD.tot, 1) + ' %', fmt(RD.T0 * bD[i] / 1e3, 1)] }));
+  rows.push({ hl: true, cells: ['Total', fmt(eA.tot, 1), '', fmt(eD.tot, 1), '', fmt(RD.T0 * eD.tot / 1e3, 1)] });
+  const eb = RD.energy_budget, Ef = eb.E_fuel;
+  const parts = [['Thrust power', eb.E_thrust, 'var(--e-thrust)'], ['Wake kinetic energy', eb.E_wake, 'var(--e-wake)'], ['Thermal exhaust', eb.E_exh_th, 'var(--e-exth)'], ['Unburned fuel', eb.E_unburn, 'var(--e-unb)']];
+  const ent = memoize('ent', () => RJ.sweepEntropyMach(P, RJ.range(2, 0.5, 5.5)));
+  const closeOk = Math.abs(eD.tot - eD.ident) <= 1e-7 * Math.abs(eD.tot), e1 = eb.closure_err < 1e-5;
+  let h = '<div class="grid2">';
+  const cB = chartCard('Entropy generation by component', `Design point, per kg of air, heat source at ${fmt(eD.T_src, 0)} K. Wake KE is the kinetic energy left in the jet relative to still air.`);
+  h += add(cB, el => barChart(el, { cats: comp, rot: true, series: [{ name: 'A ideal, const cp', values: bA, color: 'var(--s-a)' }, { name: 'D real, var cp', values: bD, color: 'var(--s-d)' }], ylabel: 's_gen (J/(kg·K))', vfmt: v => fmt(v, 0), tfmt: v => fmt(v, 1) + ' J/(kg·K)', labels: false, height: 300 }));
+  h += card('Component breakdown', 'Lost work is T₀ · s_gen, in kJ per kg of air (Case D).', table(['Component', 'Ideal A', 'Share', 'Real D', 'Share', 'Lost work kJ/kg'], rows) +
+    `<p class="foot">Closure checks (Case D): Σ s_gen − exergy identity = <b>${(eD.tot - eD.ident).toExponential(1)}</b> J/(kg·K) <span class="pill ${closeOk ? 'good' : 'bad'}" style="margin-left:6px">${closeOk ? 'closed' : 'open'}</span> &nbsp; First-law fuel energy closure = <b>${eb.closure_err.toExponential(1)}</b> J/kg <span class="pill ${e1 ? 'good' : 'bad'}" style="margin-left:6px">${e1 ? 'closed' : 'open'}</span></p>`);
+  h += '</div>';
+  h += card('First-law fuel energy split (Case D)', `Per kg of air, fuel energy f·Q_R = ${fmt(Ef / 1e3, 1)} kJ.`,
+    `<div class="split">${parts.map(p => `<span style="width:${100 * Math.max(p[1], 0) / Ef}%;background:${p[2]}" title="${p[0]}"></span>`).join('')}</div>` +
+    `<div class="tl">${parts.map(p => `<span><i style="background:${p[2]}"></i>${p[0]}: <b>${fmt(p[1] / 1e3, 1)} kJ</b> (${fmt(100 * p[1] / Ef, 1)} %)</span>`).join('')}</div>` +
+    `<p class="foot">Thrust power here is F_s·V₀; inflow kinetic energy and enthalpy relative to ambient close the balance (see the checks above).</p>`);
+  h += '<div class="grid2">';
+  const cS = chartCard('Entropy generation share against Mach', 'Percent of total, real variable-cp model.');
+  h += add(cS, el => barChart(el, { cats: ent.M.map(v => 'M ' + v), stacked: true, series: comp.map((c, i) => ({ name: c, values: ent.shares.map(r => r[i]), color: kcol[i] })), ylabel: 'Share of s_gen (%)', ymax: 100, tfmt: v => fmt(v, 1) + ' %', vfmt: v => fmt(v, 0), height: 300 }));
+  const cE = chartCard('Fuel energy split against Mach', 'Where the fuel energy goes as flight speed rises.');
+  h += add(cE, el => barChart(el, { cats: ent.M.map(v => 'M ' + v), stacked: true, series: parts.map((p, i) => ({ name: p[0], values: ent.energy.map(r => r[i]), color: p[2] })), ylabel: 'Share of fuel energy (%)', ymax: 100, tfmt: v => fmt(v, 1) + ' %', vfmt: v => fmt(v, 0), height: 300 }));
+  const cT = chartCard('Total entropy generation against Mach');
+  h += add(cT, el => lineChart(el, { series: [{ name: 'Real model', x: ent.M, y: ent.totals, color: C.d }], xlabel: 'Flight Mach number M₀', ylabel: 's_gen (J/(kg·K))', zero: true, xname: 'M₀', yfmt: v => fmt(v, 0) + ' J/(kg·K)', vlines: designLine() }));
+  h += '</div>';
+  return h;
+}
+
+// ----- fuels
+function tabFuels(add) {
+  const fb = memoize('fb', () => RJ.fuelBenchmark(P));
+  let h = '';
+  const rows = fb.map((x, i) => ({ hl: i === P.fuel_index, cells: [esc(x.name) + (i === P.fuel_index ? '<span class="tag">selected</span>' : ''), fmt(x.LHV, 1), x.valid ? fmt(x.F, 2) : '—', x.valid ? fmt(x.Fs, 1) : '—', x.valid ? fmt(x.TSFC, 3) : '—', x.valid ? fmt(x.Isp, 0) : '—', x.valid ? fmt(x.eta_o, 2) : '—', fmt(x.phi, 3)] }));
+  h += card('Multi-fuel benchmark', `Same flight condition (M₀ = ${fmt(P.M0, 2)}, h = ${fmt(P.h / 1000, 1)} km) and fixed T₀₄ = ${fmt(P.T04, 0)} K, so each fuel burns at the equivalence ratio it needs. Heating values are the script's library values. Dissociation is not modelled, so hot-flame fuels are slightly optimistic.`,
+    table(['Fuel', 'LHV MJ/kg', 'Thrust kN', 'Fs N·s/kg', 'TSFC kg/(kN·s)', 'Isp s', 'η_o %', 'φ'], rows));
+  const cats = fb.map(x => x.short), cols = fb.map((x, i) => i === P.fuel_index ? 'var(--s-d)' : 'var(--s-a)');
+  h += '<div class="grid2">';
+  const mkb = (title, key, yl, d) => add(chartCard(title), el => barChart(el, { cats, series: [{ name: title, values: fb.map(x => x.valid ? x[key] : NaN), color: 'var(--s-d)' }], ylabel: yl, labels: true, vfmt: v => fmt(v, d), tfmt: v => fmt(v, d + 1), height: 250 }));
+  h += mkb('Net thrust', 'F', 'Thrust (kN)', 1) + mkb('Specific impulse', 'Isp', 'Isp (s)', 0) + mkb('Overall efficiency', 'eta_o', 'η_o (%)', 1) + mkb('Equivalence ratio required', 'phi', 'φ (–)', 2);
+  h += '</div>';
+  return h;
+}
+
+// ----- envelope
+function tabEnvelope(add) {
+  const env = memoize('env', () => RJ.envelopeMap(P, RJ.range(1.5, 0.25, 5.5), RJ.range(0, 2500, 25000)));
+  let h = `<p class="note" style="margin:0">Thrust and Isp over Mach and altitude at T₀₄ = ${fmt(P.T04, 0)} K for the real model. Hatched cells have no valid solution (rich mixture, choke limit, or no net thrust). The ringed point is your design condition. Thrust uses the capture area ${fmt(P.A_in, 4)} m².</p><div class="grid2">`;
+  h += add(chartCard('Net thrust (kN)'), el => heatmap(el, { x: env.M, y: env.h, z: env.F, xlabel: 'Flight Mach number M₀', ylabel: 'Altitude (km)', yfmt: v => fmt(v / 1000, 0), marker: { x: P.M0, y: P.h }, zname: 'Thrust', zunit: 'kN', zd: 2 }));
+  h += add(chartCard('Specific impulse (s)'), el => heatmap(el, { x: env.M, y: env.h, z: env.I, xlabel: 'Flight Mach number M₀', ylabel: 'Altitude (km)', yfmt: v => fmt(v / 1000, 0), marker: { x: P.M0, y: P.h }, zname: 'Isp', zunit: 's', zd: 0 }));
+  h += '</div>';
+  return h;
+}
+
+// ----- verification
+function tabVerify(add) {
+  const v = memoize('ver', () => RJ.runVerification(P));
+  const blocks = [...new Set(v.checks.map(c => c.block))];
+  let h = card('Automated verification', 'The same four blocks as the MATLAB script, evaluated live in your browser with the current fuel, gas and loss settings where the script uses them.',
+    `<span class="pill ${v.nfail ? 'bad' : 'good'}">${v.ntot - v.nfail} / ${v.ntot} checks passed</span>`);
+  h += '<div class="grid2">';
+  blocks.forEach(b => {
+    const rows = v.checks.filter(c => c.block === b).map(c => `<tr><td>${esc(c.label)}</td><td class="n">${fmtV(c.val)}</td><td class="n">${fmtV(c.exp)}</td><td class="${c.pass ? 'pass' : 'fail'}">${c.pass ? 'PASS' : 'FAIL'}</td></tr>`).join('');
+    h += card(esc(b), '', `<div class="scroll"><table><thead><tr><th>Check</th><th>Value</th><th>Expected</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`);
+  });
+  const fl = v.flame;
+  h += add(chartCard('Adiabatic flame temperature against NASA CEA', `Model has no dissociation, so it matches CEA when lean and overshoots near stoichiometric: CH₄ +${fmt(fl.over.ch4, 0)} K, Jet-A +${fmt(fl.over.jet, 0)} K at φ = 1 (300 K, 1 atm).`), el => lineChart(el, { series: [
+    { name: 'Jet-A model', x: fl.phi, y: fl.jet, color: C.d }, { name: 'CH₄ model', x: fl.phi, y: fl.ch4, color: C.b },
+    { name: 'Jet-A CEA', x: fl.cea_phi, y: fl.cea_jet, color: C.d, dash: 'dot', width: 2.6 }, { name: 'CH₄ CEA', x: fl.cea_phi, y: fl.cea_ch4, color: C.b, dash: 'dot', width: 2.6 }],
+    xlabel: 'Equivalence ratio φ', ylabel: 'T_ad (K)', xname: 'φ', yfmt: v => fmt(v, 0) + ' K', height: 300 }));
+  h += '</div>';
+  return h;
+}
+function fmtV(v) { if (!fin(v)) return '—'; const a = Math.abs(v); return a !== 0 && (a < 1e-3 || a >= 1e6) ? v.toExponential(3) : (+v.toPrecision(7)).toString(); }
+
+// ---------- controls ------------------------------------------------------------------------------------------------------------------
+const num = (k, label, min, max, step, d, unit, show) => ({ type: 'range', label, min, max, step, d, unit, show, get: () => P[k], set: v => { P[k] = v; } });
+const GROUPS = [
+  { g: 'Flight condition', items: [
+    num('M0', 'Flight Mach M₀', 1.5, 7, 0.05, 2),
+    num('h', 'Altitude h', 0, 25000, 100, 0, 'm'),
+    num('A_in', 'Capture area A_in', 0.005, 0.15, 0.0005, 4, 'm²')] },
+  { g: 'Combustor and fuel', items: [
+    { type: 'select', label: 'Fuel', options: FUELS.map((f, i) => [i, f.name]), get: () => P.fuel_index, set: v => { P.fuel_index = +v; P.fuel = FUELS[+v]; } },
+    { type: 'seg', label: 'Heat addition set by', options: [['T04', 'Fixed T₀₄'], ['AFR', 'Fixed AFR']], get: () => P.AFR === null ? 'T04' : 'AFR', set: v => { P.AFR = v === 'AFR' ? UI.afr : null; } },
+    num('T04', 'Combustor exit T₀₄', 1000, 3200, 10, 0, 'K', () => P.AFR === null),
+    { type: 'range', label: 'Air-fuel ratio AFR', min: 12, max: 90, step: 0.5, d: 1, show: () => P.AFR !== null, get: () => UI.afr, set: v => { UI.afr = v; P.AFR = v; } },
+    num('eta_b0', 'Peak combustion efficiency η_b0', 0.8, 1, 0.005, 3),
+    { type: 'check', label: 'Derate η_b with pressure: η_b0 (1 − e^(−p_t2/p_c))', get: () => P.p_c !== null, set: v => { P.p_c = v ? UI.pc : null; } },
+    { type: 'range', label: 'Reference pressure p_c', min: 1000, max: 40000, step: 500, d: 0, unit: 'Pa', show: () => P.p_c !== null, get: () => UI.pc, set: v => { UI.pc = v; P.p_c = v; } },
+    { type: 'check', label: 'Rayleigh heat-addition loss (else fixed π_b)', get: () => P.use_rayleigh, set: v => { P.use_rayleigh = v; } },
+    num('M2', 'Combustor inlet Mach M2', 0.05, 0.5, 0.01, 2, '', () => P.use_rayleigh),
+    num('M4_max', 'Exit Mach ceiling M4,max', 0.5, 0.95, 0.01, 2, '', () => P.use_rayleigh),
+    num('pi_cold', 'Cold-flow π_cold', 0.85, 1, 0.005, 3, '', () => P.use_rayleigh),
+    { type: 'check', label: 'Mass and gas-constant correction in Rayleigh', show: () => P.use_rayleigh, get: () => P.rayleigh_mass_corr, set: v => { P.rayleigh_mass_corr = v; } },
+    num('pi_b_fixed', 'Fixed combustor π_b', 0.8, 1, 0.005, 3, '', () => !P.use_rayleigh)] },
+  { g: 'Inlet', items: [
+    { type: 'select', label: 'Recovery model', options: [['ramps', 'Oblique ramps + normal shock'], ['mil', 'MIL-E-5008B correlation'], ['fixed', 'Fixed π_d'], ['none', 'None (π_d = 1)']], get: () => P.inlet, set: v => { P.inlet = v; } },
+    num('inlet_value', 'Fixed π_d', 0.3, 1, 0.005, 3, '', () => P.inlet === 'fixed'),
+    { type: 'range', label: 'Ramp 1 turn angle', min: 0, max: 20, step: 0.5, d: 1, unit: '°', show: () => P.inlet === 'ramps', get: () => P.ramps_deg[0], set: v => { P.ramps_deg[0] = v; } },
+    { type: 'range', label: 'Ramp 2 turn angle', min: 0, max: 20, step: 0.5, d: 1, unit: '°', show: () => P.inlet === 'ramps', get: () => P.ramps_deg[1], set: v => { P.ramps_deg[1] = v; } },
+    { type: 'range', label: 'Ramp 3 turn angle', min: 0, max: 20, step: 0.5, d: 1, unit: '°', show: () => P.inlet === 'ramps', get: () => P.ramps_deg[2], set: v => { P.ramps_deg[2] = v; } },
+    num('detach_frac', 'Detachment clamp', 0.5, 1, 0.01, 2, '', () => P.inlet === 'ramps'),
+    num('pi_dsub', 'Subsonic diffuser π_dsub', 0.9, 1, 0.005, 3, '', () => P.inlet === 'ramps')] },
+  { g: 'Nozzle and gas model', items: [
+    num('eta_n', 'Nozzle efficiency η_n', 0.85, 1, 0.005, 3),
+    { type: 'select', label: 'Gas model', options: [['var_react', 'Variable cp + combustion products'], ['var_air', 'Variable cp, air only'], ['const', 'Constant cp (γ = 1.4)']], get: () => P.gas_mode, set: v => { P.gas_mode = v; } },
+    { type: 'select', label: 'Enthalpy datum', options: [['298K', '298.15 K (consistent with LHV)'], ['0K', '0 K (textbook ideal-cycle parity)']], get: () => P.h_datum, set: v => { P.h_datum = v; } }] },
+  { g: 'Real effects switched on', items: [
+    { type: 'check', label: 'Inlet shocks and friction', get: () => P.loss.inlet, set: v => { P.loss.inlet = v; } },
+    { type: 'check', label: 'Combustor pressure loss', get: () => P.loss.comb_p, set: v => { P.loss.comb_p = v; } },
+    { type: 'check', label: 'Combustion efficiency', get: () => P.loss.comb_eff, set: v => { P.loss.comb_eff = v; } },
+    { type: 'check', label: 'Nozzle efficiency', get: () => P.loss.nozzle, set: v => { P.loss.nozzle = v; } }] },
+  { g: 'Second law', items: [
+    { type: 'check', label: 'Heat source temperature = T₀₄', get: () => P.T_src_is_T04, set: v => { P.T_src_is_T04 = v; } },
+    num('T_src_value', 'Heat source temperature', 1500, 3500, 50, 0, 'K', () => !P.T_src_is_T04)] }
+];
+const PRESETS = [
+  { name: 'Script defaults', apply: () => defaults() },
+  { name: 'Mach 5 at 20 km', apply: () => { defaults(); Object.assign(P, { M0: 5, h: 20000, T04: 2200 }); } },
+  { name: 'Hydrogen, Mach 4', apply: () => { defaults(); Object.assign(P, { M0: 4, h: 15000, T04: 2000, fuel_index: 1, fuel: FUELS[1] }); } },
+  { name: 'Ideal limit', apply: () => { defaults(); P.loss = { inlet: false, comb_p: false, comb_eff: false, nozzle: false }; P.gas_mode = 'const'; P.h_datum = '0K'; } }
+];
+function defaults() { const d = RJ.defaultConfig(); Object.keys(P).forEach(k => delete P[k]); Object.assign(P, d); UI.afr = 30; UI.pc = 8000; }
+
+const ctlEls = [];
+function buildRail() {
+  const rail = $('#rail'); let html = '';
+  GROUPS.forEach((G, gi) => {
+    html += `<div class="grp"><h2>${G.g}</h2>`;
+    G.items.forEach((it, ii) => {
+      const id = `ctl-${gi}-${ii}`; it.id = id;
+      if (it.type === 'range') html += `<div class="ctl" id="w-${id}"><div class="row"><label for="${id}">${it.label}${it.unit ? ` <small>${it.unit}</small>` : ''}</label><input type="number" id="${id}-n" min="${it.min}" max="${it.max}" step="${it.step}" aria-label="${it.label} value"></div><input type="range" id="${id}" min="${it.min}" max="${it.max}" step="${it.step}"></div>`;
+      else if (it.type === 'select') html += `<div class="ctl" id="w-${id}"><label for="${id}">${it.label}</label><select id="${id}">${it.options.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`;
+      else if (it.type === 'check') html += `<div class="ctl check" id="w-${id}"><label><input type="checkbox" id="${id}"><span>${it.label}</span></label></div>`;
+      else if (it.type === 'seg') html += `<div class="ctl" id="w-${id}"><label>${it.label}</label><div class="seg" id="${id}" role="group">${it.options.map(o => `<button type="button" data-v="${o[0]}" aria-pressed="false">${o[1]}</button>`).join('')}</div></div>`;
+    });
+    html += '</div>';
+  });
+  html += `<div class="grp"><h2>MATLAB handoff</h2><details class="matlab"><summary>Show P.* settings for ramjet_unified_master.m</summary><textarea id="mcode" readonly aria-label="MATLAB settings"></textarea><button type="button" class="btn" id="copyCode">Copy settings</button></details></div>`;
+  rail.innerHTML = html;
+  GROUPS.forEach(G => G.items.forEach(it => {
+    const n = $('#' + it.id + '-n'), el = $('#' + it.id);
+    const commit = v => { it.set(v); onChange(); };
+    if (it.type === 'range') {
+      el.addEventListener('input', () => { n.value = (+el.value).toFixed(it.d); commit(+el.value); });
+      n.addEventListener('change', () => { let v = +n.value; if (!fin(v)) return; v = Math.min(it.max, Math.max(it.min, v)); el.value = v; n.value = v.toFixed(it.d); commit(v); });
+    } else if (it.type === 'select') el.addEventListener('change', () => { const v = el.value; commit(isNaN(+v) || it.options.some(o => typeof o[0] === 'string') ? v : +v); });
+    else if (it.type === 'check') el.addEventListener('change', () => commit(el.checked));
+    else if (it.type === 'seg') el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => commit(b.dataset.v)));
+  }));
+  $('#copyCode').addEventListener('click', () => {
+    const ta = $('#mcode'), b = $('#copyCode');
+    const done = ok => { b.textContent = ok ? 'Copied' : 'Select the text and copy'; setTimeout(() => b.textContent = 'Copy settings', 1800); };
+    try { navigator.clipboard.writeText(ta.value).then(() => done(true), () => { ta.select(); done(false); }); } catch (e) { ta.select(); done(false); }
+  });
+}
+function syncRail() {
+  GROUPS.forEach(G => G.items.forEach(it => {
+    const w = $('#w-' + it.id), el = $('#' + it.id);
+    w.hidden = it.show ? !it.show() : false;
+    const v = it.get();
+    if (it.type === 'range') { el.value = v; $('#' + it.id + '-n').value = (+v).toFixed(it.d); }
+    else if (it.type === 'select') el.value = String(v);
+    else if (it.type === 'check') el.checked = !!v;
+    else if (it.type === 'seg') el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(v))));
+  }));
+  $('#mcode').value = matlabCode();
+}
+function matlabCode() {
+  const f = (v, d) => (+v).toFixed(d === undefined ? 4 : d).replace(/\.?0+$/, m => m.includes('.') ? '' : m) ;
+  const L = ['% Paste into section 1 of ramjet_unified_master.m (after P = default_config();)',
+    `P.M0 = ${f(P.M0, 3)};  P.h = ${f(P.h, 0)};  P.A_in = ${f(P.A_in, 4)};`,
+    `P.T04 = ${f(P.T04, 0)};  P.AFR = ${P.AFR === null ? '[]' : f(P.AFR, 2)};`,
+    `P.gas_mode = '${P.gas_mode}';  P.h_datum = '${P.h_datum}';`,
+    `P.inlet = ${P.inlet === 'fixed' ? f(P.inlet_value, 4) : `'${P.inlet}'`};`,
+    `P.ramps_deg = [${P.ramps_deg.map(x => f(x, 2)).join(', ')}];  P.detach_frac = ${f(P.detach_frac, 3)};  P.pi_dsub = ${f(P.pi_dsub, 4)};`,
+    `P.use_rayleigh = ${P.use_rayleigh};  P.rayleigh_mass_corr = ${P.rayleigh_mass_corr};`,
+    `P.M2 = ${f(P.M2, 3)};  P.M4_max = ${f(P.M4_max, 3)};  P.pi_cold = ${f(P.pi_cold, 4)};  P.pi_b_fixed = ${f(P.pi_b_fixed, 4)};`,
+    `P.eta_b0 = ${f(P.eta_b0, 4)};  P.p_c = ${P.p_c === null ? '[]' : f(P.p_c, 0)};  P.eta_n = ${f(P.eta_n, 4)};`,
+    `P.T_src_is_T04 = ${P.T_src_is_T04};  P.T_src_value = ${f(P.T_src_value, 0)};`];
+  if (P.fuel_index !== 0) L.push(`fl = fuel_library();  P.fuel = fl(${P.fuel_index + 1});   % ${P.fuel.name}`);
+  const off = Object.entries(P.loss).filter(e => !e[1]).map(e => e[0]);
+  if (off.length) L.push(`% Real-effects switches off here: ${off.join(', ')}. The script's cases C and D use all_loss_struct(); edit it to match.`);
+  return L.join('\n');
+}
+
+// ---------- update loop and boot ----------------------------------------------------------------------------------------------------------------
+let raf = 0;
+function onChange() {
+  UI.preset = -1; markPreset();
+  if (raf) cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => { raf = 0; syncRail(); update(); });
+}
+function update() {
+  compute(); renderKPIs(); renderTab();
+}
+function markPreset() { document.querySelectorAll('.presets .chip').forEach((b, i) => b.setAttribute('aria-pressed', String(i === UI.preset))); }
+function buildTabs() {
+  $('#tabs').innerHTML = TABS.map(t => `<a href="#${t.id}" data-t="${t.id}">${t.label}</a>`).join('');
+  const sel = (h = 'overview') => {
+    UI.tab = TABS.some(t => t.id === h) ? h : 'overview';
+    document.querySelectorAll('#tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.t === UI.tab ? 'page' : 'false'));
+    if (CASES) renderTab();
+  };
+  $('#tabs').addEventListener('click', ev => {
+    const a = ev.target.closest('a'); if (!a) return;
+    ev.preventDefault(); sel(a.dataset.t);
+  });
+  sel();
+}
+function buildPresets() {
+  $('#presets').innerHTML = PRESETS.map((p, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${i === 0}">${p.name}</button>`).join('');
+  $('#presets').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const i = +b.dataset.i; PRESETS[i].apply(); UI.preset = i; markPreset(); syncRail(); update();
+  });
+}
+let rto = 0;
+function redrawAll() { document.querySelectorAll('#view .chart').forEach(e => { if (e._draw) e._draw(); }); }
+window.addEventListener('resize', () => { clearTimeout(rto); rto = setTimeout(redrawAll, 120); });
+try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(redrawAll, 50)); } catch (e) { /* older browsers */ }
+new MutationObserver(() => setTimeout(redrawAll, 50)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+buildRail(); buildPresets(); syncRail(); update(); buildTabs();
+window.__RJ_APP = { P, update };
+})();
+
+</script>
+
+</body></html>
